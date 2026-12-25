@@ -18,6 +18,51 @@ Pour installer la PWA, ouvre sa page GitHub Pages dans le navigateur : sur Andro
 
 Le lien **Google Sheet** du pied de page n'apparaît qu'après une lecture autorisée. Après toute modification du code Apps Script, mettez à jour le déploiement de la Web App.
 
+## Relier le dossier `apps-script/` à son projet Apps Script
+
+Le fichier `.clasp.json` indique à [clasp](https://github.com/google/clasp) quel projet Apps Script mettre à jour. Il n'est pas versionné : chaque copie locale a le sien. Il contient l'identifiant du projet (`scriptId`) et le dossier source :
+
+```json
+{
+  "scriptId": "ID_DU_PROJET",
+  "rootDir": "apps-script"
+}
+```
+
+**Trouver l'identifiant d'un projet existant** : ouvrir le projet dans l'éditeur Apps Script (`script.google.com`, ou via **Extensions > Apps Script** depuis le Google Sheet), puis cliquer sur l'icône **Paramètres du projet** (⚙). L'**ID du script** s'affiche dans la section « Informations sur le projet ». Il faut un compte qui a accès à ce projet.
+
+**Créer un nouveau projet** (à la place d'un projet existant) : une fois `clasp` installé, lancer depuis la racine du dépôt :
+
+```bash
+npm install -g @google/clasp
+clasp login
+clasp create --type webapp --title "Soirée cinéma" --rootDir apps-script
+```
+
+`clasp create` écrit alors `.clasp.json` tout seul. Il faut auparavant activer l'API Apps Script sur `script.google.com/home/usersettings`.
+
+**Mettre à jour le code** : `clasp push` envoie les fichiers de `apps-script/` vers le projet. Ensuite, dans l'éditeur, **Déployer > Gérer les déploiements** pour publier une nouvelle version de la Web App. Ne pas utiliser la PWA publique comme cible : elle a son propre déploiement, documenté dans `docs/vision.md`.
+
+Le projet doit aussi avoir ces propriétés de script (**Paramètres du projet > Propriétés du script**) : `SPREADSHEET_ID` (l'identifiant du Google Sheet), et facultativement `FILM_SHEET_NAME` (défaut `Films`) et `MEMBERS_SHEET_NAME` (défaut `Personnes`).
+
+## Manifeste et accès de la Web App
+
+Le fichier `apps-script/appsscript.json` est versionné. Il règle comment la Web App est exécutée et qui peut l'ouvrir :
+
+```json
+"webapp": {
+  "executeAs": "USER_ACCESSING",
+  "access": "ANYONE"
+}
+```
+
+- **`executeAs: "USER_ACCESSING"`** : le code s'exécute avec les droits du visiteur, et non avec ceux du propriétaire du projet. Chaque personne lit la feuille, et écrit un vote, avec son propre compte Google.
+- **`access: "ANYONE"`** : la page peut être ouverte sans connexion préalable. Ce choix est volontaire. La Web App n'est qu'une interface autour du Google Sheet : elle ne stocke aucune donnée et n'ajoute aucune logique d'accès. Le contrôle réel est donc le partage du classeur. Un visiteur sans droit sur la feuille ne peut pas en lire les données, car les appels s'exécutent avec ses propres droits. Un utilisateur qui a accès à la feuille peut lire le catalogue et les votes.
+
+Conséquence à connaître : toute personne qui a des droits d'édition sur le Google Sheet peut modifier les votes de n'importe quel membre depuis la Web App, puisque `saveVote` ne vérifie pas l'identité du visiteur. Si cela devient un problème, la solution est de restreindre le partage du classeur, ou de passer à `"access": "DOMAIN"` ou `ANYONE_WITH_GOOGLE_ACCOUNT` pour exiger une connexion Google (ce qui ne change pas le contrôle par la feuille).
+
+Après toute modification de ce fichier, republier avec `clasp push` puis une nouvelle version du déploiement.
+
 ## État
 
 Le code source des deux versions est dans le dépôt. `app.js` et `config.js` servent la PWA publique; `apps-script/` sert la Web App avec connexion Google. Les votes peuvent être modifiés depuis les pastilles des fiches dans la Web App protégée; la PWA reste en lecture seule. Les déploiements Apps Script doivent rester séparés pour préserver ces deux modes.

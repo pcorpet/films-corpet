@@ -2,6 +2,13 @@
 /data/films.json
 /Films Corpet.xlsx
 
+# Lien local vers le projet Apps Script (identifiant propre à chaque copie).
+/.clasp.json
+
+# Sorties et fichiers intermédiaires générés (previews, versions candidates, rapports).
+/output/
+/.build/
+
 # Fichiers système et éditeurs
 .DS_Store
 .idea/
