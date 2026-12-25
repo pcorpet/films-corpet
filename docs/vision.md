@@ -36,7 +36,7 @@ Le classeur de départ est privé et ne doit pas être copié dans le dépôt.
 
 ## Hébergement et connexion Google Sheets sans coût
 
-Deux déploiements sont conservés. (1) La PWA publique GitHub Pages sert `index.html`, `app.js`, le manifeste et le service worker; elle appelle l'ancien endpoint JSONP Apps Script configuré dans `config.js` et garde une copie hors ligne dans le navigateur. (2) La Web App Apps Script sert `apps-script/Index.html`, `Styles.html` et `Client.html`, s'exécute comme l'utilisateur accédant et lit la feuille via `google.script.run`; l'accès dépend du partage du Google Sheets. Le code Apps Script de cette version est dans `apps-script/Code.gs`.
+Deux déploiements sont conservés. (1) La PWA publique GitHub Pages sert `index.html`, `app.js`, le manifeste et le service worker; elle appelle l'ancien endpoint JSONP Apps Script configuré dans `config.js` et garde une copie hors ligne dans le navigateur. (2) La Web App Apps Script sert `apps-script/Index.html`, `Styles.html` et `Client.html`, s'exécute comme l'utilisateur accédant et utilise `google.script.run` pour lire la feuille et enregistrer les votes; l'accès dépend du partage du Google Sheets. Le code Apps Script de cette version est dans `apps-script/Code.gs`.
 
 Le dépôt public ne doit jamais contenir `data/films.json`, un export du classeur, des votes nominatifs, des années de naissance, des genres des membres ou des credentials. La PWA publique utilise cependant une ancienne passerelle Apps Script en accès anonyme; toute personne connaissant son URL peut demander le catalogue renvoyé, et les visiteurs de la PWA peuvent le conserver hors ligne. Cette version publique est intentionnelle pour maintenir l'ancien mode installable. La Web App Apps Script protégée utilise un autre déploiement et l'identité du visiteur; les utilisateurs autorisés peuvent néanmoins copier ce qu'ils consultent.
 
@@ -45,13 +45,14 @@ Le dépôt public ne doit jamais contenir `data/films.json`, un export du classe
 - PWA GitHub Pages : https://pcorpet.github.io/films-corpet/ . `config.js` référence l'ancien déploiement JSONP Apps Script : `https://script.google.com/macros/s/AKfycbwT1K38gkuStEZNbTsGNLGB0pX3eSItHievoCVTqO2B9Pmur_uRJHFQt3_boH3nXaSrcQ/exec`.
 - Web App Apps Script avec connexion Google : https://script.google.com/macros/s/AKfycbxDvLP84Muu9USOK2tMRv-9JPnbfpCKmprKyLczCS00R6gN8yA4ZY8S9ZYzGikZMUY9xQ/exec . Elle sert les fichiers de `apps-script/` et doit être configurée avec accès aux comptes Google et exécution comme utilisateur accédant.
 
-La feuille ne sera pas modifiée par l'application. Partager le classeur uniquement avec les comptes autorisés pour protéger l'accès via la Web App Apps Script. Ce partage ne protège pas les données renvoyées par l'ancien endpoint anonyme de la PWA. Ne pas remplacer l'URL Apps Script de `config.js` par l'URL de la Web App protégée : l'appel JSONP de la PWA et l'accès protégé par `google.script.run` sont deux modes distincts. Chaque version a un lien en pied de page vers l'autre.
+Seule la Web App Apps Script écrit les votes dans les colonnes prévues à cet effet; elle s'exécute comme l'utilisateur accédant. Partager le classeur uniquement avec les comptes autorisés pour protéger l'accès via la Web App Apps Script. Ce partage ne protège pas les données renvoyées par l'ancien endpoint anonyme de la PWA. Ne pas remplacer l'URL Apps Script de `config.js` par l'URL de la Web App protégée : l'appel JSONP de la PWA et l'accès protégé par `google.script.run` sont deux modes distincts. Chaque version a un lien en pied de page vers l'autre.
 
 ## Décisions à confirmer / questions ouvertes
 
 - La formule historique et le traitement des votes vides/neutres ont été relevés; conserver cette logique lors des évolutions.
 - Confirmer si l'état « déjà vu » doit rester par navigateur ou être synchronisé avec la feuille (ce dernier choix nécessiterait une écriture autorisée, donc sort du mode lecture seule).
 - La version Apps Script protégée affiche les votes aux comptes pouvant lire le classeur.
+- Dans la Web App Apps Script, les pastilles de vote ouvrent la saisie pour le membre et le film concernés (oui, neutre, non ou effacer). La PWA publique reste en lecture seule.
 - La PWA publique appelle l'ancien endpoint Apps Script anonyme et expose les données de sa réponse à toute personne qui connaît l'URL. Maintenir cette passerelle active est nécessaire au mode PWA actuel.
 
 ## État actuel

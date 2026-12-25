@@ -152,7 +152,7 @@ function renderFilmCard(film, index) {
     else if (!present && vote === -1) effect = "+5 points";
     else if (!present && vote === 1) effect = "le film attend une séance où cette personne sera présente";
     const explanation = `${name} · ${attendance} · ${label} · ${effect}`;
-    return `<span class="vote-dot ${type} ${present ? "present" : "absent"}" title="${escapeHtml(explanation)}" aria-label="${escapeHtml(explanation)}" tabindex="0">${mark}</span>`;
+    return `<button type="button" class="vote-dot vote-edit ${type} ${present ? "present" : "absent"}" data-vote-film="${escapeHtml(film.title)}" data-vote-member="${escapeHtml(name)}" title="${escapeHtml(explanation)}" aria-label="Modifier le vote de ${escapeHtml(name)} pour ${escapeHtml(film.title)} : ${label}">${mark}</button>`;
   }).join("");
   const age = film.age ? `<span class="meta-pill age">PEGI ${escapeHtml(film.age)}</span>` : "";
   const runtime = film.duration ? `<span class="meta-pill">${escapeHtml(film.duration)}</span>` : "";
@@ -185,7 +185,87 @@ function renderFilms() {
     try { localStorage.setItem(FAMILY_KEY, JSON.stringify([...state.seen])); } catch { /* L'état reste valable pour cette session. */ }
     renderFilms();
   }));
+  grid.querySelectorAll("[data-vote-member]").forEach((button) => button.addEventListener("click", () => editVote(button)));
 }
+
+let activeVote = null;
+const voteSaveRevisions = new Map();
+let toastTimer = null;
+
+function showSaveToast(message, type) {
+  const toast = el("save-toast");
+  toast.textContent = message;
+  toast.className = `save-toast ${type || ""}`;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  if (type !== "pending") toastTimer = setTimeout(() => { toast.hidden = true; }, type === "error" ? 6500 : 2200);
+}
+
+function editVote(button) {
+  if (!window.google?.script?.run) {
+    return;
+  }
+  const film = button.dataset.voteFilm;
+  const member = button.dataset.voteMember;
+  const current = state.films.find((item) => item.title === film)?.votes?.[member];
+  const currentLabel = current === 1 ? "oui" : current === 0 ? "neutre" : current === -1 ? "non" : "sans vote";
+  activeVote = { film, member, button };
+  document.querySelectorAll("[data-vote-choice]").forEach((choice) => { choice.disabled = false; });
+  el("vote-dialog-context").innerHTML = `<strong>${escapeHtml(member)}</strong><br>« ${escapeHtml(film)} »<span class="vote-dialog-current"><br>Vote actuel : ${currentLabel}</span>`;
+  el("vote-dialog-status").textContent = "";
+  el("vote-dialog").showModal();
+  el("vote-dialog").querySelector("[data-vote-choice]").focus();
+}
+
+function saveSelectedVote(value) {
+  if (!activeVote) return;
+  const { film: title, member } = activeVote;
+  const film = state.films.find((item) => item.title === title);
+  if (!film) return;
+  const previousVote = film.votes?.[member] ?? null;
+  const revisionKey = `${title}\u0000${member}`;
+  const revision = (voteSaveRevisions.get(revisionKey) || 0) + 1;
+  voteSaveRevisions.set(revisionKey, revision);
+
+  film.votes[member] = value === "" ? null : value;
+  state.data.films = state.films;
+  el("vote-dialog").close();
+  activeVote = null;
+  renderFilms();
+  showSaveToast("Enregistrement du vote…", "pending");
+
+  window.google.script.run
+    .withSuccessHandler(() => {
+      if (voteSaveRevisions.get(revisionKey) === revision) showSaveToast("Vote enregistré", "success");
+    })
+    .withFailureHandler((error) => {
+      if (voteSaveRevisions.get(revisionKey) !== revision) return;
+      const message = error?.message || "Le vote n’a pas pu être enregistré.";
+      window.google.script.run
+        .withSuccessHandler((data) => {
+          if (voteSaveRevisions.get(revisionKey) !== revision) return;
+          state.data = data;
+          state.films = data.films || [];
+          renderFilms();
+          showSaveToast(`${message} Les données du serveur ont été rechargées.`, "error");
+        })
+        .withFailureHandler(() => {
+          if (voteSaveRevisions.get(revisionKey) !== revision) return;
+          const currentFilm = state.films.find((item) => item.title === title);
+          if (currentFilm) currentFilm.votes[member] = previousVote;
+          state.data.films = state.films;
+          renderFilms();
+          showSaveToast(`${message} L’ancien vote a été rétabli dans l’affichage.`, "error");
+        })
+        .getFilmsForViewer();
+    })
+    .saveVote(title, member, value);
+}
+
+document.querySelectorAll("[data-vote-choice]").forEach((button) => button.addEventListener("click", () => {
+  const raw = button.dataset.voteChoice;
+  saveSelectedVote(raw === "" ? "" : Number(raw));
+}));
 
 function showError(error) {
   document.querySelector(".controls-panel").hidden = true;

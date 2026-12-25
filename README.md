@@ -20,4 +20,4 @@ Le lien **Google Sheet** du pied de page n'apparaît qu'après une lecture autor
 
 ## État
 
-Le code source des deux versions est dans le dépôt. `app.js` et `config.js` servent la PWA publique; `apps-script/` sert la Web App avec connexion Google. Les déploiements Apps Script doivent rester séparés pour préserver ces deux modes.
+Le code source des deux versions est dans le dépôt. `app.js` et `config.js` servent la PWA publique; `apps-script/` sert la Web App avec connexion Google. Les votes peuvent être modifiés depuis les pastilles des fiches dans la Web App protégée; la PWA reste en lecture seule. Les déploiements Apps Script doivent rester séparés pour préserver ces deux modes.

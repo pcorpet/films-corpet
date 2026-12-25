@@ -87,6 +87,22 @@
         <a class="spreadsheet-link" href="https://pcorpet.github.io/films-corpet/" target="_blank" rel="noopener noreferrer">Version PWA GitHub Pages ↗</a>
       </footer>
     </main>
+    <dialog class="vote-dialog" id="vote-dialog" aria-labelledby="vote-dialog-title">
+      <form method="dialog" class="vote-dialog-card">
+        <button class="dialog-close" type="submit" aria-label="Fermer">×</button>
+        <p class="eyebrow">VOTE FAMILIAL</p>
+        <h2 id="vote-dialog-title">Quel est son avis&nbsp;?</h2>
+        <p class="vote-dialog-context" id="vote-dialog-context"></p>
+        <div class="vote-choices" aria-label="Choisir un vote">
+          <button type="button" class="vote-choice choice-yes" data-vote-choice="1"><span class="choice-mark">✓</span><span><strong>Oui</strong><small>Envie de le voir</small></span></button>
+          <button type="button" class="vote-choice choice-neutral" data-vote-choice="0"><span class="choice-mark">·</span><span><strong>Neutre</strong><small>Pas d’avis tranché</small></span></button>
+          <button type="button" class="vote-choice choice-no" data-vote-choice="-1"><span class="choice-mark">×</span><span><strong>Non</strong><small>Pas envie de le voir</small></span></button>
+          <button type="button" class="vote-choice choice-clear" data-vote-choice=""><span class="choice-mark">↺</span><span><strong>Effacer le vote</strong><small>Revenir à « sans vote »</small></span></button>
+        </div>
+        <p class="vote-dialog-status" id="vote-dialog-status" role="status" aria-live="polite"></p>
+      </form>
+    </dialog>
+    <div class="save-toast" id="save-toast" role="status" aria-live="polite" hidden></div>
     <?!= include("Client"); ?>
   </body>
 </html>
