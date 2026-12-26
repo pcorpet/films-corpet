@@ -45,6 +45,33 @@ clasp create --type webapp --title "Soirée cinéma" --rootDir apps-script
 
 Le projet doit aussi avoir ces propriétés de script (**Paramètres du projet > Propriétés du script**) : `SPREADSHEET_ID` (l'identifiant du Google Sheet), et facultativement `FILM_SHEET_NAME` (défaut `Films`) et `MEMBERS_SHEET_NAME` (défaut `Personnes`).
 
+## Disponibilité sur les plateformes
+
+`updateAvailability` (dans `apps-script/Availability.gs`) met à jour la colonne `Dispo sur` pour Netflix, Disney+ et Amazon Prime en France, abonnement seulement. Les données viennent de JustWatch via l'API gratuite de TMDB; ces deux sources doivent rester citées en pied de page.
+
+**Fonction facultative** : sans la propriété de script `TMDB_TOKEN`, rien ne change. `updateAvailability` s'arrête sans toucher au classeur et les crédits ne sont pas affichés.
+
+**Activation (une fois)** :
+
+1. Créer un compte sur [TMDB](https://www.themoviedb.org/settings/api) et copier le **jeton d'accès en lecture à l'API** (le long jeton, pas la « clé d'API » courte).
+2. Le coller dans la propriété de script `TMDB_TOKEN`. Il ne va ni dans le dépôt, ni dans le classeur, où tous les éditeurs le verraient.
+3. Dans l'éditeur Apps Script, exécuter `updateAvailability` et accepter les autorisations. Si le journal indique des films pas encore cherchés, relancer.
+4. Dans **Déclencheurs > Ajouter un déclencheur**, choisir `updateAvailability`, « Déclencheur horaire », toutes les semaines. Il est créé à la main pour ne pas demander une autorisation de plus aux visiteurs de la Web App.
+5. Pour la PWA, qui ne voit pas les propriétés du script, passer `SHOW_AVAILABILITY_CREDIT` à `true` dans `config.js` et changer `CACHE_NAME` dans `sw.js`. La Web App protégée affiche les crédits toute seule.
+
+**Règles pour `Dispo sur`** : une cellule vide est remplie. Une cellule déjà remplie n'est pas complétée; on en retire seulement une des trois plateformes si le film n'y est plus (et si elle devient vide, on y met les plateformes actuelles). Les autres textes, comme « Caméléon », sont conservés.
+
+**Colonne `TMDB`** (créée à droite de `Dispo sur`, dans la zone filtrée pour suivre les tris; on peut la masquer) :
+
+| Valeur | Sens |
+| --- | --- |
+| `movie/123` ou `tv/123` | Film ou série confirmé. On peut aussi coller l'adresse de sa page TMDB. |
+| `? movie/123 Titre (année)` | Suggestion à vérifier : enlever le `?` pour confirmer. `Dispo sur` n'est pas modifiée en attendant. |
+| `-` | Ne jamais chercher cette ligne. |
+| vide | Sera cherché à la prochaine exécution. |
+
+Une correspondance est confirmée automatiquement si le titre est identique et la durée proche à 5 minutes près, ou, sans durée utilisable, si un seul résultat porte ce titre. Pour une série, la disponibilité est celle de la série entière, pas d'une saison.
+
 ## Manifeste et accès de la Web App
 
 Le fichier `apps-script/appsscript.json` est versionné. Il règle comment la Web App est exécutée et qui peut l'ouvrir :
