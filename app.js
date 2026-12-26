@@ -186,6 +186,25 @@ function matchesFilters(film) {
   return true;
 }
 
+// Badges simplifiés (pas les logos officiels), dessinés ici pour rester disponibles hors ligne.
+const STREAMING_LOGOS = [
+  { pattern: /netflix/i, svg: '<svg class="streaming-logo" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#000"/><path d="M4 13V3h2.3l3.4 6.3V3H12v10H9.7L6.3 6.700V13z" fill="#e50914"/></svg>' },
+  { pattern: /disney\s*\+/i, svg: '<svg class="streaming-logo" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#0b1d5c"/><path d="M2.500 4h3a4 4 0 0 1 0 8h-3zm1.8 1.700v4.600h1.200a2.300 2.300 0 0 0 0-4.600zM11.200 5.500h1.3v1.850h1.850v1.300H12.500v1.850h-1.300V8.650H9.350v-1.300h1.850z" fill="#fff"/></svg>' },
+  { pattern: /amazon\s*prime/i, svg: '<svg class="streaming-logo" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#1399d6"/><path d="M6 3.500l5 3-5 3z" fill="#fff"/><path d="M3 11.500q5 2.800 10 0" fill="none" stroke="#fff" stroke-width="1.500" stroke-linecap="round"/></svg>' }
+];
+
+// Un service reconnu devient un logo, nommé au survol; tout autre texte reste affiché tel quel.
+function availabilityBadges(value) {
+  const logos = [], others = [];
+  String(value || "").split(/[,;\/\n]/).map((part) => part.trim()).filter(Boolean).forEach((part) => {
+    const matches = STREAMING_LOGOS.filter(({ pattern }) => pattern.test(part));
+    if (!matches.length) others.push(part);
+    matches.forEach(({ svg }) => logos.push(`<span class="streaming-badge" role="img" title="${escapeHtml(part)}" aria-label="${escapeHtml(part)}">${svg}</span>`));
+  });
+  const text = others.length ? `<span class="meta-pill availability">${escapeHtml(others.join(", "))}</span>` : "";
+  return logos.join("") + text;
+}
+
 function renderFilmCard(film, index) {
   const { score, answered, absentNoMembers } = consensus(film);
   const isSeen = state.seen.has(film.title);
@@ -207,7 +226,7 @@ function renderFilmCard(film, index) {
   }).join("");
   const age = film.age ? `<span class="meta-pill age">PEGI ${escapeHtml(film.age)}</span>` : "";
   const runtime = film.duration ? `<span class="meta-pill">${escapeHtml(film.duration)}</span>` : "";
-  const availability = film.availability ? `<span class="meta-pill availability">${escapeHtml(film.availability)}</span>` : "";
+  const availability = availabilityBadges(film.availability);
   const absenceBonus = absentNoMembers.length ? `<p class="absence-bonus">+${absentNoMembers.length * 5} pts · Absents (non) : ${absentNoMembers.map(escapeHtml).join(", ")}</p>` : "";
   return `<article class="film-card ${index === 0 ? "top-pick" : ""}">
     <div class="film-card-top"><span class="rank">${index === 0 ? "NOTRE FAVORI" : `CHOIX N° ${index + 1}`}</span><span class="score-pill">Score ${score}${answered < state.selectedMembers.size ? " · vote partiel" : ""}</span></div>
