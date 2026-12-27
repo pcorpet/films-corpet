@@ -104,7 +104,7 @@ function toggleMember(name) {
 }
 
 function handleMemberShortcut(event) {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.key.length !== 1) return;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.key.length !== 1 || document.querySelector("dialog[open]")) return;
   const target = event.target;
   if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select, [contenteditable='true'], [role='textbox']"))) return;
   const key = event.key.toLocaleUpperCase("fr");
@@ -324,6 +324,7 @@ async function start() {
     renderGenres();
     refreshAgeLimitLabel();
     renderFilms();
+    el("add-film").hidden = !window.google?.script?.run;
     if (!touchInput) document.addEventListener("keydown", handleMemberShortcut);
     ["search", "age-filter", "duration-filter", "genre-filter", "watched-filter"].forEach((id) => el(id).addEventListener(id === "search" ? "input" : "change", renderFilms));
     el("select-all").addEventListener("click", () => { state.selectedMembers = new Set(state.data.members); renderPeople(); refreshAgeLimitLabel(); renderFilms(); });

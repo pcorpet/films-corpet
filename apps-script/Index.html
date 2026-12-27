@@ -16,6 +16,7 @@
         </a>
         <div class="topbar-actions">
           <span class="live-status"><span class="status-dot"></span><span id="source-label">Catalogue familial</span></span>
+          <button id="add-film" class="install-button" type="button" hidden>+ Ajouter un film</button>
           <button id="install-app" class="install-button" type="button" hidden>Installer</button>
         </div>
       </header>
@@ -87,7 +88,7 @@
         <a class="spreadsheet-link" href="https://pcorpet.github.io/films-corpet/" target="_blank" rel="noopener noreferrer">Version PWA GitHub Pages ↗</a>
       </footer>
       <? if (isAvailabilityEnabled_()) { ?>
-      <p class="data-credit">Disponibilités : <a href="https://www.justwatch.com/fr" target="_blank" rel="noopener noreferrer">JustWatch</a> via <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      <p class="data-credit">Recherche de films et disponibilités : <a href="https://www.justwatch.com/fr" target="_blank" rel="noopener noreferrer">JustWatch</a> via <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
       <? } ?>
     </main>
     <dialog class="vote-dialog" id="vote-dialog" aria-labelledby="vote-dialog-title">
@@ -105,7 +106,37 @@
         <p class="vote-dialog-status" id="vote-dialog-status" role="status" aria-live="polite"></p>
       </form>
     </dialog>
+    <dialog class="vote-dialog add-dialog" id="add-dialog" aria-labelledby="add-dialog-title">
+      <div class="vote-dialog-card">
+        <button class="dialog-close" id="add-close" type="button" aria-label="Fermer">×</button>
+        <p class="eyebrow">NOUVEAU FILM</p>
+        <h2 id="add-dialog-title">Qu’ajoute-t-on à la liste&nbsp;?</h2>
+        <div id="add-search-step">
+          <label class="filter"><span>TITRE</span><input id="add-query" type="search" placeholder="Film ou série…" autocomplete="off" maxlength="100" /></label>
+          <p class="add-message" id="add-known" aria-live="polite"></p>
+          <p class="add-status" id="add-search-status" role="status" aria-live="polite"></p>
+          <ul class="add-results" id="add-results"></ul>
+          <button class="text-button" id="add-manual" type="button">Saisir à la main</button>
+        </div>
+        <form id="add-form" hidden>
+          <label class="filter"><span>TITRE DANS LA LISTE</span><input id="add-title" required maxlength="200" autocomplete="off" /></label>
+          <div class="add-fields">
+            <label class="filter"><span>ÂGE (PEGI)</span><input id="add-age" type="number" min="0" max="18" inputmode="numeric" /></label>
+            <label class="filter"><span>DURÉE</span><input id="add-duration" maxlength="20" placeholder="1h45" autocomplete="off" /></label>
+          </div>
+          <label class="filter"><span>GENRE</span><input id="add-genre" maxlength="80" list="add-genres" autocomplete="off" /></label>
+          <datalist id="add-genres"></datalist>
+          <p class="add-status" id="add-availability"></p>
+          <p class="add-message" id="add-warning" role="status" aria-live="polite"></p>
+          <div class="add-actions">
+            <button class="text-button" id="add-back" type="button">← Retour</button>
+            <button class="add-submit" id="add-submit" type="submit">Ajouter à la liste</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
     <div class="save-toast" id="save-toast" role="status" aria-live="polite" hidden></div>
     <?!= include("Client"); ?>
+    <?!= include("AddFilmClient"); ?>
   </body>
 </html>

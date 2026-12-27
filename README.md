@@ -45,11 +45,19 @@ clasp create --type webapp --title "Soirée cinéma" --rootDir apps-script
 
 Le projet doit aussi avoir ces propriétés de script (**Paramètres du projet > Propriétés du script**) : `SPREADSHEET_ID` (l'identifiant du Google Sheet), et facultativement `FILM_SHEET_NAME` (défaut `Films`) et `MEMBERS_SHEET_NAME` (défaut `Personnes`).
 
+## Ajouter un film
+
+Dans la Web App protégée, **+ Ajouter un film** cherche le titre sur TMDB (films et séries), préremplit âge, durée, genre et plateformes, puis ajoute une ligne à la feuille après vérification. L'âge vient de la classification française, souvent plus souple que le PEGI de la famille : à relire. Sans `TMDB_TOKEN` (voir ci-dessous), la saisie se fait à la main.
+
+Les doublons sont signalés dès la saisie. Une fiche TMDB déjà listée ou un titre identique sont refusés (pour un remake, préciser l'année dans le titre : les votes sont rattachés au titre). Un titre seulement proche demande une confirmation.
+
+La nouvelle ligne est insérée juste au-dessus du dernier film, dont elle reprend les formules et la mise en forme, sans les votes.
+
 ## Disponibilité sur les plateformes
 
 `updateAvailability` (dans `apps-script/Availability.gs`) met à jour la colonne `Dispo sur` pour Netflix, Disney+ et Amazon Prime en France, abonnement seulement. Les données viennent de JustWatch via l'API gratuite de TMDB; ces deux sources doivent rester citées en pied de page.
 
-**Fonction facultative** : sans la propriété de script `TMDB_TOKEN`, rien ne change. `updateAvailability` s'arrête sans toucher au classeur et les crédits ne sont pas affichés.
+**Fonction facultative** : sans la propriété de script `TMDB_TOKEN`, il n'y a ni recherche TMDB ni disponibilités. `updateAvailability` s'arrête sans toucher au classeur et les crédits ne sont pas affichés.
 
 **Activation (une fois)** :
 

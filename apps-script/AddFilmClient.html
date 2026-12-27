@@ -1,0 +1,179 @@
+<script>
+// "Ajouter un film": search TMDB, check the prefilled values, save. Uses helpers from Client.html.
+const adding = { reference: "", listed: null, confirmSimilar: false, saving: false, request: 0, timer: null };
+
+// Same rules as normalizeTitle_ / titleKey_ / baseTitleKey_ on the server, which has the last word.
+function titleKey(title) {
+  const key = String(title).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/œ/g, "oe").replace(/&/g, " et ").replace(/[^a-z0-9]+/g, " ").trim();
+  return key || String(title).trim().toLowerCase();
+}
+
+function baseTitleKey(title) {
+  return titleKey(String(title).replace(/\([^)]*\)/g, " ").replace(/\bsaison\s*\d+/i, " ").trim() || title);
+}
+
+function runServer(name, argument, onSuccess, onFailure) {
+  window.google.script.run.withSuccessHandler(onSuccess).withFailureHandler(onFailure)[name](argument);
+}
+
+function openAddDialog() {
+  clearTimeout(adding.timer);
+  adding.request++;
+  el("add-query").value = "";
+  el("add-known").textContent = "";
+  el("add-search-status").textContent = "";
+  el("add-results").innerHTML = "";
+  el("add-genres").innerHTML = [...new Set(state.films.map((film) => film.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"))
+    .map((genre) => `<option value="${escapeHtml(genre)}"></option>`).join("");
+  showSearchStep();
+  el("add-dialog").showModal();
+  el("add-query").focus();
+}
+
+function showSearchStep() {
+  el("add-form").hidden = true;
+  el("add-search-step").hidden = false;
+}
+
+// Instant answer from the loaded list, then TMDB once the typing pauses.
+function onAddQuery() {
+  const query = el("add-query").value.trim();
+  const key = titleKey(query);
+  const known = query.length < 3 ? [] : state.films.filter((film) => titleKey(film.title).includes(key));
+  el("add-known").textContent = known.length
+    ? `Déjà dans la liste : ${known.slice(0, 5).map((film) => film.title).join(" · ")}${known.length > 5 ? "…" : ""}` : "";
+  clearTimeout(adding.timer);
+  const request = ++adding.request;
+  el("add-results").innerHTML = "";
+  el("add-search-status").textContent = query.length < 2 ? "" : "Recherche…";
+  if (query.length < 2) return;
+  adding.timer = setTimeout(() => runServer("searchFilmsToAdd", query, (data) => {
+    if (request !== adding.request) return;
+    renderSearchResults(data);
+  }, (error) => {
+    if (request !== adding.request) return;
+    el("add-search-status").textContent = `${error?.message || "Recherche impossible."} La saisie à la main reste possible.`;
+  }), 400);
+}
+
+function renderSearchResults({ enabled, results }) {
+  el("add-search-status").textContent = !enabled ? "Recherche TMDB non configurée : saisissez le film à la main."
+    : results.length ? "" : "Aucun résultat sur TMDB.";
+  el("add-results").innerHTML = results.map((film, index) => {
+    const original = film.originalTitle && film.originalTitle !== film.title ? film.originalTitle : "";
+    const details = [film.reference.startsWith("tv/") ? "Série" : "Film", film.year, original].filter(Boolean).join(" · ");
+    const listed = film.duplicate
+      ? `<small class="add-listed">${film.duplicate.level === "same" ? "Déjà dans la liste" : "Titre proche dans la liste"} : ${escapeHtml(film.duplicate.title)}</small>` : "";
+    const poster = film.poster ? `<img src="${escapeHtml(film.poster)}" alt="" />` : '<span class="add-poster-missing"></span>';
+    return `<li><button type="button" class="add-result" data-result="${index}">${poster}<span><strong>${escapeHtml(film.title)}</strong><small>${escapeHtml(details)}</small>${listed}</span></button></li>`;
+  }).join("");
+  el("add-results").querySelectorAll("[data-result]").forEach((button) => button.addEventListener("click", () => pickResult(results[Number(button.dataset.result)])));
+}
+
+function pickResult(film) {
+  const request = ++adding.request;
+  el("add-results").querySelectorAll("button").forEach((button) => { button.disabled = true; });
+  el("add-search-status").textContent = "Chargement de la fiche…";
+  const open = (details) => {
+    if (request !== adding.request) return;
+    el("add-results").querySelectorAll("button").forEach((button) => { button.disabled = false; });
+    el("add-search-status").textContent = "";
+    showForm(film, details);
+  };
+  runServer("getFilmToAdd", film.reference, open, () => open({}));
+}
+
+function showForm(film, details) {
+  adding.reference = film.reference || "";
+  adding.listed = film.duplicate || null;
+  adding.confirmSimilar = false;
+  let title = film.title || "";
+  // A remake of a listed film: the year tells them apart.
+  if (film.year && film.duplicate?.reason === "title" && state.films.some((item) => titleKey(item.title) === titleKey(title))) title = `${title} (${film.year})`;
+  el("add-title").value = title;
+  el("add-age").value = details.age || "";
+  el("add-duration").value = details.duration || "";
+  const genres = [...el("add-genres").options].map((option) => option.value);
+  el("add-genre").value = genres.find((genre) => titleKey(genre) === titleKey(details.genre || "")) || details.genre || "";
+  el("add-availability").textContent = !adding.reference ? ""
+    : !details.duration && !details.genre ? "Fiche TMDB incomplète : complétez à la main."
+    : `${details.availability ? `Disponible sur ${details.availability}.` : "Sur aucune de nos plateformes."}${details.age ? " L’âge vient de la classification française : à vérifier." : ""}`;
+  el("add-search-step").hidden = true;
+  el("add-form").hidden = false;
+  checkDuplicate();
+  el("add-title").focus();
+}
+
+function checkDuplicate() {
+  const title = el("add-title").value.trim();
+  const sameTitle = title && state.films.find((film) => titleKey(film.title) === titleKey(title));
+  const similar = title && state.films.find((film) => baseTitleKey(film.title) === baseTitleKey(title));
+  const sameEntry = adding.listed?.reason === "reference" ? adding.listed.title : "";
+  let warning = "";
+  if (sameEntry) warning = `Ce film est déjà dans la liste sous le titre « ${sameEntry} ».`;
+  else if (sameTitle) warning = `« ${sameTitle.title} » est déjà dans la liste. S’il s’agit d’une autre version, précisez l’année dans le titre.`;
+  else if (similar) warning = `Titre proche déjà dans la liste : « ${similar.title} ». Vérifiez que ce n’est pas le même.`;
+  adding.confirmSimilar = Boolean(!sameEntry && !sameTitle && similar);
+  el("add-warning").textContent = warning;
+  el("add-submit").disabled = adding.saving || Boolean(sameEntry || sameTitle);
+  el("add-submit").textContent = adding.saving ? "Ajout…" : adding.confirmSimilar ? "Ajouter quand même" : "Ajouter à la liste";
+}
+
+function submitFilm(event) {
+  event.preventDefault();
+  if (adding.saving) return;
+  const film = {
+    title: el("add-title").value, age: el("add-age").value, duration: el("add-duration").value,
+    genre: el("add-genre").value, reference: adding.reference, confirmSimilar: adding.confirmSimilar
+  };
+  const request = adding.request;
+  adding.saving = true;
+  checkDuplicate();
+  runServer("addFilm", film, (result) => {
+    adding.saving = false;
+    if (result.added) {
+      showAddedFilm(result);
+      if (request === adding.request) el("add-dialog").close();
+      return;
+    }
+    if (request !== adding.request) return showSaveToast(`Non ajouté : « ${result.duplicate.title} » est déjà dans la liste.`, "error");
+    // Someone else changed the list since it was loaded.
+    checkDuplicate();
+    const { level, title } = result.duplicate;
+    if (level === "similar") {
+      adding.confirmSimilar = true;
+      el("add-submit").textContent = "Ajouter quand même";
+    }
+    el("add-warning").textContent = level === "same" ? `Déjà dans la liste : « ${title} ». Rien n’a été ajouté.` : `Titre proche déjà dans la liste : « ${title} ».`;
+  }, (error) => {
+    adding.saving = false;
+    const message = error?.message || "Le film n’a pas pu être ajouté.";
+    if (request !== adding.request) return showSaveToast(message, "error");
+    checkDuplicate();
+    el("add-warning").textContent = message;
+  });
+}
+
+// Show the new card, so that everyone can vote for it straight away.
+function showAddedFilm({ title, catalogue }) {
+  state.data = catalogue;
+  state.films = catalogue.films || [];
+  const genre = el("genre-filter").value;
+  renderGenres();
+  el("genre-filter").value = genre;
+  el("search").value = title;
+  document.querySelector(".advanced-options").open = true;
+  renderFilms();
+  showSaveToast("Film ajouté à la liste", "success");
+}
+
+el("add-film").addEventListener("click", openAddDialog);
+el("add-close").addEventListener("click", () => el("add-dialog").close());
+el("add-dialog").addEventListener("close", () => { clearTimeout(adding.timer); adding.request++; });
+el("add-query").addEventListener("input", onAddQuery);
+el("add-manual").addEventListener("click", () => { adding.request++; el("add-search-status").textContent = ""; showForm({ title: el("add-query").value.trim() }, {}); });
+el("add-back").addEventListener("click", () => { showSearchStep(); onAddQuery(); });
+el("add-title").addEventListener("input", checkDuplicate);
+el("add-form").addEventListener("submit", submitFilm);
+</script>
