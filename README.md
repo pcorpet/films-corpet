@@ -47,9 +47,36 @@ clasp create --type webapp --title "Soirée cinéma" --rootDir apps-script
 npm run deploy
 ```
 
-Elle récupère le dernier `main` de GitHub, envoie `apps-script/` au projet et publie une nouvelle version sur le déploiement protégé existant (son URL ne change pas). La première fois sur un poste, elle ouvre la connexion Google. Elle ne touche pas au déploiement de la PWA publique, documenté dans `docs/vision.md`.
+Elle récupère le dernier `main` de GitHub, envoie `apps-script/` au projet et publie une nouvelle version sur le déploiement protégé existant (son URL ne change pas). La première fois sur un poste, elle ouvre la connexion Google. Elle ne touche pas à la passerelle de la PWA publique, décrite ci-dessous.
 
 Le projet doit aussi avoir ces propriétés de script (**Paramètres du projet > Propriétés du script**) : `SPREADSHEET_ID` (l'identifiant du Google Sheet), et facultativement `FILM_SHEET_NAME` (défaut `Films`) et `MEMBERS_SHEET_NAME` (défaut `Personnes`).
+
+## Passerelle de la PWA publique (`apps-script-pwa/`)
+
+La PWA publique lit le catalogue par une seconde Web App, en lecture seule et sans connexion, dont le code est dans `apps-script-pwa/`. Elle s'exécute avec les droits de son propriétaire (`executeAs: "USER_DEPLOYING"`, `access: "ANYONE_ANONYMOUS"`) : ne jamais y ajouter de fonction qui écrit dans la feuille.
+
+Elle doit avoir **son propre projet Apps Script**, distinct de celui de la Web App protégée. Mise en place, une fois :
+
+1. Créer un projet vide sur `script.google.com` et ajouter la propriété de script `SPREADSHEET_ID` (et, si besoin, `FILM_SHEET_NAME` et `MEMBERS_SHEET_NAME`).
+2. Créer `.clasp-pwa.json` à la racine du dépôt (ignoré par Git) :
+
+   ```json
+   {
+     "scriptId": "ID_DU_PROJET_DE_LA_PASSERELLE",
+     "rootDir": "apps-script-pwa"
+   }
+   ```
+
+3. Lancer `npm run deploy:pwa -- --create`.
+4. Dans l'éditeur du projet, exécuter `getFilms` une fois pour autoriser la lecture de la feuille.
+5. Mettre l'adresse `https://script.google.com/macros/s/IDENTIFIANT/exec` du nouveau déploiement dans `config.js`, changer `CACHE_NAME` dans `sw.js`, et publier sur `main`.
+6. Vérifier le site, puis archiver l'ancien déploiement dans **Déployer > Gérer les déploiements**.
+
+Ensuite, après chaque modification de `apps-script-pwa/` fusionnée dans `main` :
+
+```bash
+npm run deploy:pwa
+```
 
 ## Ajouter un film
 

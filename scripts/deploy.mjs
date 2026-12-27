@@ -1,11 +1,19 @@
-// Publie le main de GitHub sur la Web App protégée : `npm run deploy`.
+// Publie le main de GitHub sur l'une des deux Web Apps :
+//   npm run deploy       la Web App protégée (apps-script/)
+//   npm run deploy:pwa   la passerelle publique de la PWA (apps-script-pwa/)
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-// Déploiement protégé (celui de l'URL du README), jamais l'ancien endpoint de la PWA.
-const DEPLOYMENT_ID = 'AKfycbxDvLP84Muu9USOK2tMRv-9JPnbfpCKmprKyLczCS00R6gN8yA4ZY8S9ZYzGikZMUY9xQ';
+// Déploiement protégé (celui de l'URL du README).
+const PROTECTED_DEPLOYMENT_ID = 'AKfycbxDvLP84Muu9USOK2tMRv-9JPnbfpCKmprKyLczCS00R6gN8yA4ZY8S9ZYzGikZMUY9xQ';
 const CLASP = ['--yes', '@google/clasp@3.4.1'];
+
+const args = process.argv.slice(2);
+const pwa = args.includes('pwa');
+// --create : premier envoi de la passerelle, qui n'a pas encore de déploiement.
+const create = pwa && args.includes('--create');
+const projectFile = pwa ? '.clasp-pwa.json' : '.clasp.json';
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -23,9 +31,9 @@ function read(command, args) {
   return execFileSync(command, args, { encoding: 'utf8' }).trim();
 }
 
-const clasp = (...args) => run('npx', [...CLASP, ...args]);
+const clasp = (...rest) => run('npx', [...CLASP, '--project', projectFile, ...rest]);
 
-if (!existsSync('.clasp.json')) fail('.clasp.json manque à la racine du dépôt (voir le README).');
+if (!existsSync(projectFile)) fail(`${projectFile} manque à la racine du dépôt (voir le README).`);
 if (read('git', ['status', '--porcelain'])) {
   fail('il reste des modifications non commitées. Les commiter ou les mettre de côté (git stash -u).');
 }
@@ -41,9 +49,26 @@ if (head !== read('git', ['rev-parse', 'FETCH_HEAD'])) {
 // Si le code a changé, ce script aussi a pu changer : on repart de sa nouvelle version.
 if (head !== before && !process.env.DEPLOY_RESTARTED) {
   process.env.DEPLOY_RESTARTED = '1';
-  run(process.execPath, ['scripts/deploy.mjs']);
+  run(process.execPath, ['scripts/deploy.mjs', ...args]);
   process.exit(0);
 }
+
+// Les deux dossiers ont des manifestes opposés : envoyer la passerelle anonyme dans le
+// projet protégé, ou l'inverse, exposerait ou casserait l'application.
+const project = JSON.parse(readFileSync(projectFile, 'utf8'));
+const folder = pwa ? 'apps-script-pwa' : 'apps-script';
+if (project.rootDir !== folder) fail(`${projectFile} doit avoir "rootDir": "${folder}".`);
+const otherFile = pwa ? '.clasp.json' : '.clasp-pwa.json';
+if (existsSync(otherFile) && JSON.parse(readFileSync(otherFile, 'utf8')).scriptId === project.scriptId) {
+  fail('.clasp.json et .clasp-pwa.json visent le même projet Apps Script; il en faut deux.');
+}
+
+// La passerelle redéploie l'adresse que la PWA appelle, lue dans config.js.
+const deploymentId = pwa
+  ? readFileSync('config.js', 'utf8').match(/FILM_API_URL = "https:\/\/script\.google\.com\/macros\/s\/([\w-]+)\/exec"/)?.[1]
+  : PROTECTED_DEPLOYMENT_ID;
+if (!create && !deploymentId) fail('FILM_API_URL de config.js ne contient pas d’adresse /exec.');
+if (pwa && deploymentId === PROTECTED_DEPLOYMENT_ID) fail('config.js pointe sur la Web App protégée.');
 
 // Connexion Google, demandée seulement la première fois sur ce poste.
 const user = JSON.parse(read('npx', [...CLASP, 'show-authorized-user', '--json']));
@@ -53,5 +78,10 @@ const description = read('git', ['log', '-1', '--format=%h %s']);
 // --force : le manifeste du dépôt fait foi, sans question interactive.
 clasp('push', '--force');
 // Sans --versionNumber, clasp crée la version puis y fait pointer le déploiement.
-clasp('update-deployment', DEPLOYMENT_ID, '--description', description);
+if (create) {
+  clasp('create-deployment', '--description', description);
+  console.log('\nReporter l’identifiant ci-dessus dans FILM_API_URL (config.js), voir le README.');
+} else {
+  clasp('update-deployment', deploymentId, '--description', description);
+}
 console.log(`\nDéployé : ${description}`);

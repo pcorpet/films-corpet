@@ -34,7 +34,7 @@ npm run deploy
 
 La commande (`scripts/deploy.mjs`) passe sur `main`, récupère la dernière version de GitHub, demande la connexion Google si besoin, envoie le code avec `clasp push --force`, puis crée une version et y fait pointer le déploiement protégé. Elle s'arrête s'il reste des modifications non commitées ou des commits absents de GitHub. Elle suppose que `.clasp.json` existe déjà. Le manifeste du dépôt remplace celui du projet : faire les réglages dans `apps-script/appsscript.json`, pas dans l'éditeur.
 
-Il existe aussi un ancien déploiement anonyme utilisé par la PWA (`config.js`). Ne pas le confondre avec le déploiement protégé et ne jamais le redéployer dans le cadre d'une modification de `apps-script/` : les deux modes ont des accès et des usages différents.
+La PWA utilise une autre Web App, anonyme et en lecture seule (`config.js`), dont le code est dans `apps-script-pwa/`, dans un projet Apps Script distinct (`.clasp-pwa.json`). Elle se déploie avec `npm run deploy:pwa` (voir le README). Ne pas la confondre avec la Web App protégée, ne jamais envoyer le code de `apps-script/` dans son projet et ne pas y ajouter de fonction d'écriture : les deux modes ont des accès et des usages différents.
 
 ### URL dans GitHub Pages
 

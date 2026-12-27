@@ -4,6 +4,7 @@
 
 # Lien local vers le projet Apps Script (identifiant propre à chaque copie).
 /.clasp.json
+/.clasp-pwa.json
 
 # Sorties et fichiers intermédiaires générés (previews, versions candidates, rapports).
 /output/
