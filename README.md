@@ -41,7 +41,13 @@ clasp create --type webapp --title "Soirée cinéma" --rootDir apps-script
 
 `clasp create` écrit alors `.clasp.json` tout seul. Il faut auparavant activer l'API Apps Script sur `script.google.com/home/usersettings`.
 
-**Mettre à jour le code** : `clasp push` envoie les fichiers de `apps-script/` vers le projet. Ensuite, dans l'éditeur, **Déployer > Gérer les déploiements** pour publier une nouvelle version de la Web App. Ne pas utiliser la PWA publique comme cible : elle a son propre déploiement, documenté dans `docs/vision.md`.
+**Mettre à jour la Web App** : avec Node 20 ou plus et `.clasp.json` en place, une seule commande :
+
+```bash
+npm run deploy
+```
+
+Elle récupère le dernier `main` de GitHub, envoie `apps-script/` au projet et publie une nouvelle version sur le déploiement protégé existant (son URL ne change pas). La première fois sur un poste, elle ouvre la connexion Google. Elle ne touche pas au déploiement de la PWA publique, documenté dans `docs/vision.md`.
 
 Le projet doit aussi avoir ces propriétés de script (**Paramètres du projet > Propriétés du script**) : `SPREADSHEET_ID` (l'identifiant du Google Sheet), et facultativement `FILM_SHEET_NAME` (défaut `Films`) et `MEMBERS_SHEET_NAME` (défaut `Personnes`).
 
