@@ -96,6 +96,7 @@ function getFilms() {
       duration: cell('DUREE'),
       genre: cell('Type de film'),
       availability: cell('Dispo sur'),
+      poster: /^https:\/\//i.test(cell('Affiche')) ? cell('Affiche') : '',
       votes: votes
     };
   });

@@ -43,7 +43,7 @@ function getFilmToAdd(reference) {
   var minutes = isSeries
     ? (detail.episode_run_time || [])[0] || (detail.last_episode_to_air || {}).runtime
     : detail.runtime;
-  var services = fetchServices_([reference], token)[reference] || [];
+  var services = (fetchDetails_([reference], token)[reference] || {}).services || [];
   return {
     age: frenchAge_(detail, isSeries),
     duration: formatDuration_(minutes, isSeries),
@@ -69,12 +69,12 @@ function addFilm(film) {
   var sheet = openFilmSheet_();
   var token = getTmdbToken_();
   // Fetched before locking: a slow TMDB must not hold up votes.
-  var services = [];
+  var found = {};
   if (token && reference) {
     try {
-      services = fetchServices_([reference], token)[reference] || [];
+      found = fetchDetails_([reference], token)[reference] || {};
     } catch (error) {
-      console.warn('Disponibilité inconnue pour ' + reference + ' : ' + error.message);
+      console.warn('Disponibilité et affiche inconnues pour ' + reference + ' : ' + error.message);
     }
   }
 
@@ -85,10 +85,11 @@ function addFilm(film) {
     if (duplicate && (duplicate.level === 'same' || !film.confirmSimilar)) {
       return { added: false, duplicate: duplicate };
     }
-    if (reference) ensureTmdbColumn_(sheet);
+    if (reference) ensureTmdbColumns_(sheet);
     var cells = { 'Film': title, 'PEGI': age, 'DUREE': duration, 'Type de film': genre };
-    cells[AVAILABILITY_COLUMN_NAME] = services.join(', ');
+    cells[AVAILABILITY_COLUMN_NAME] = (found.services || []).join(', ');
     cells[TMDB_COLUMN_NAME] = reference;
+    cells[POSTER_COLUMN_NAME] = found.poster || '';
     writeFilmRow_(sheet, cells);
     SpreadsheetApp.flush();
   } finally {

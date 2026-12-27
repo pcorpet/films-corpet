@@ -47,7 +47,7 @@ Le projet doit aussi avoir ces propriétés de script (**Paramètres du projet >
 
 ## Ajouter un film
 
-Dans la Web App protégée, **+ Ajouter un film** cherche le titre sur TMDB (films et séries), préremplit âge, durée, genre et plateformes, puis ajoute une ligne à la feuille après vérification. L'âge vient de la classification française, souvent plus souple que le PEGI de la famille : à relire. Sans `TMDB_TOKEN` (voir ci-dessous), la saisie se fait à la main.
+Dans la Web App protégée, **+ Ajouter un film** cherche le titre sur TMDB (films et séries), préremplit âge, durée, genre et plateformes (l'affiche est enregistrée avec la ligne), puis ajoute une ligne à la feuille après vérification. L'âge vient de la classification française, souvent plus souple que le PEGI de la famille : à relire. Sans `TMDB_TOKEN` (voir ci-dessous), la saisie se fait à la main.
 
 Les doublons sont signalés dès la saisie. Une fiche TMDB déjà listée ou un titre identique sont refusés (pour un remake, préciser l'année dans le titre : les votes sont rattachés au titre). Un titre seulement proche demande une confirmation.
 
@@ -79,6 +79,18 @@ La nouvelle ligne est insérée juste au-dessus du dernier film, dont elle repre
 | vide | Sera cherché à la prochaine exécution. |
 
 Une correspondance est confirmée automatiquement si le titre est identique et la durée proche à 5 minutes près, ou, sans durée utilisable, si un seul résultat porte ce titre. Pour une série, la disponibilité est celle de la série entière, pas d'une saison.
+
+## Affiches
+
+Les deux versions affichent sur chaque fiche l'image dont l'adresse est dans la colonne `Affiche` (créée à droite de `TMDB`). La PWA publique ne la reçoit que si son ancien endpoint renvoie un champ `poster`, ce qui demande d'ajouter cette ligne dans `getFilms` de son projet Apps Script, puis de republier son déploiement :
+
+```js
+poster: cell('Affiche'),
+```
+
+Ne jamais y envoyer le code actuel de `apps-script/`, qui ne répond pas aux appels de la PWA.
+
+`updateAvailability` remplit les cellules `Affiche` **vides** des films dont la colonne `TMDB` est confirmée, et l'ajout d'un film depuis la Web App le fait tout de suite. L'adresse est enregistrée dans la feuille pour que l'affichage n'appelle jamais TMDB. Une cellule remplie n'est jamais écrasée : on peut y coller l'adresse `https` de n'importe quelle image. Après avoir corrigé une correspondance `TMDB`, vider la cellule `Affiche` pour qu'elle soit cherchée à nouveau. Sans image, la fiche de la Web App protégée montre le titre à la place; celle de la PWA reste sans vignette.
 
 ## Manifeste et accès de la Web App
 

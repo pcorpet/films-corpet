@@ -162,9 +162,14 @@ body {
 .film-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .rank { font-size: 9px; letter-spacing: 1px; color: #9a978b; font-weight: 700; }
 .score-pill { background: var(--green-pale); color: var(--green); font-size: 10px; font-weight: 700; border-radius: 999px; padding: 6px 9px; white-space: nowrap; }
-.film-card h3 { font-size: 17px; letter-spacing: -.45px; line-height: 1.25; margin: 13px 0 8px; }
+.film-main { display: flex; align-items: flex-start; gap: 13px; margin: 13px 0 14px; }
+.film-poster { position: relative; flex: 0 0 72px; width: 72px; height: 108px; border-radius: 8px; overflow: hidden; background: #f1eee7; display: flex; align-items: center; justify-content: center; }
+.film-poster span { padding: 5px; color: #6f6a61; font-size: 9px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; max-height: 100%; overflow: hidden; }
+.film-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #f1eee7; }
+.film-text { min-width: 0; }
+.film-card h3 { font-size: 17px; letter-spacing: -.45px; line-height: 1.25; margin: 0 0 8px; overflow-wrap: anywhere; }
 .genre-label { color: var(--muted); font-size: 11px; margin: 0; }
-.film-meta { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+.film-meta { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
 .meta-pill { background: #f1eee7; border-radius: 5px; padding: 5px 7px; font-size: 9px; color: #65645b; }
 .meta-pill.age { background: #f8e9dc; color: #955733; }
 .meta-pill.availability { background: #e8eee5; color: #44634a; }

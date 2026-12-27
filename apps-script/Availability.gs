@@ -1,5 +1,6 @@
 /**
- * Fill the "Dispo sur" column with the family's streaming services, using TMDB (JustWatch data).
+ * Fill the "Dispo sur" column with the family's streaming services, using TMDB (JustWatch data),
+ * and the "Affiche" column with the address of the film poster.
  *
  * Run updateAvailability() from the editor or from a weekly time-driven trigger created by hand
  * in the editor: creating it from code would need one more permission from every web app visitor.
@@ -11,10 +12,15 @@
  *   ? movie/123 Title     suggestion to check: remove the "?" to confirm it
  *   -                     never look this row up
  *   (empty)               looked up on the next run
+ *
+ * Only empty "Affiche" cells are filled: any https image address pasted by hand is kept.
  */
 var AVAILABILITY_COUNTRY = 'FR';
 var TMDB_COLUMN_NAME = 'TMDB';
 var AVAILABILITY_COLUMN_NAME = 'Dispo sur';
+var POSTER_COLUMN_NAME = 'Affiche';
+// Sharp enough for the thumbnail of a card on a high density screen.
+var CARD_POSTER_URL = 'https://image.tmdb.org/t/p/w185';
 // Apps Script stops executions after 6 minutes: stop searching early enough to save the results.
 var SEARCH_BUDGET_MS = 3.5 * 60 * 1000;
 var RUNTIME_TOLERANCE_MINUTES = 5;
@@ -50,7 +56,7 @@ function updateAvailability() {
   var sheetName = properties.getProperty('FILM_SHEET_NAME') || 'Films';
   var sheet = SpreadsheetApp.openById(spreadsheetId).getSheetByName(sheetName);
   if (!sheet) throw new Error('Onglet introuvable : ' + sheetName);
-  ensureTmdbColumn_(sheet);
+  ensureTmdbColumns_(sheet);
 
   // No script lock here: it is shared with saveVote and would block votes for minutes.
   var references = {};
@@ -69,38 +75,50 @@ function updateAvailability() {
       }
     }
   });
-  var services = fetchServices_(Object.keys(references).map(function (key) {
+  var details = fetchDetails_(Object.keys(references).map(function (key) {
     return parseTmdbReference_(references[key]);
   }).filter(Boolean), token);
 
   // Rows may have been sorted or edited meanwhile, so read them again and match them by content.
   var current = readAvailabilityRows_(sheet);
   var changed = 0;
+  var posters = 0;
   var toCheck = 0;
   current.rows.forEach(function (row) {
     var reference = references[row.key];
     if (!reference) return;
     if (!row.tmdb) sheet.getRange(row.number, current.tmdbColumn + 1).setValue(reference);
     if (reference.charAt(0) === '?') toCheck++;
-    var available = services[parseTmdbReference_(reference)];
-    if (!available) return; // Unconfirmed film or failed request: leave the cell alone.
+    var detail = details[parseTmdbReference_(reference)];
+    if (!detail) return; // Unconfirmed film or failed request: leave the cells alone.
+    if (!row.poster && detail.poster) {
+      sheet.getRange(row.number, current.posterColumn + 1).setValue(detail.poster);
+      posters++;
+    }
+    var available = detail.services;
+    if (!available) return;
     var value = mergeAvailability_(row.availability, available);
     if (value === row.availability) return;
     sheet.getRange(row.number, current.availabilityColumn + 1).setValue(value);
     changed++;
   });
-  console.log(changed + ' disponibilité(s) modifiée(s), ' + toCheck + ' correspondance(s) à vérifier.');
+  console.log(changed + ' disponibilité(s) modifiée(s), ' + posters + ' affiche(s) ajoutée(s), ' + toCheck + ' correspondance(s) à vérifier.');
   if (pending) console.log(pending + ' film(s) pas encore cherché(s) : relancer updateAvailability.');
 }
 
-/** Add the TMDB column inside the filtered range, so that sorting moves it with its film. */
-function ensureTmdbColumn_(sheet) {
+/** Add the script columns inside the filtered range, so that sorting moves them with their film. */
+function ensureTmdbColumns_(sheet) {
+  ensureColumnAfter_(sheet, TMDB_COLUMN_NAME, AVAILABILITY_COLUMN_NAME);
+  ensureColumnAfter_(sheet, POSTER_COLUMN_NAME, TMDB_COLUMN_NAME);
+}
+
+function ensureColumnAfter_(sheet, name, previousName) {
   var headers = readHeaders_(sheet.getDataRange().getDisplayValues());
-  if (headers.indexOf(TMDB_COLUMN_NAME) >= 0) return;
-  var availabilityColumn = headers.indexOf(AVAILABILITY_COLUMN_NAME);
-  if (availabilityColumn < 0) throw new Error('Colonne introuvable : ' + AVAILABILITY_COLUMN_NAME);
-  sheet.insertColumnAfter(availabilityColumn + 1);
-  sheet.getRange(3, availabilityColumn + 2).setValue(TMDB_COLUMN_NAME);
+  if (headers.indexOf(name) >= 0) return;
+  var previousColumn = headers.indexOf(previousName);
+  if (previousColumn < 0) throw new Error('Colonne introuvable : ' + previousName);
+  sheet.insertColumnAfter(previousColumn + 1);
+  sheet.getRange(3, previousColumn + 2).setValue(name);
 }
 
 function readHeaders_(values) {
@@ -114,8 +132,9 @@ function readAvailabilityRows_(sheet) {
   var durationColumn = headers.indexOf('DUREE');
   var availabilityColumn = headers.indexOf(AVAILABILITY_COLUMN_NAME);
   var tmdbColumn = headers.indexOf(TMDB_COLUMN_NAME);
-  if (titleColumn < 0 || availabilityColumn < 0 || tmdbColumn < 0) {
-    throw new Error('Colonnes attendues : Film, ' + AVAILABILITY_COLUMN_NAME + ', ' + TMDB_COLUMN_NAME + '.');
+  var posterColumn = headers.indexOf(POSTER_COLUMN_NAME);
+  if (titleColumn < 0 || availabilityColumn < 0 || tmdbColumn < 0 || posterColumn < 0) {
+    throw new Error('Colonnes attendues : Film, ' + [AVAILABILITY_COLUMN_NAME, TMDB_COLUMN_NAME, POSTER_COLUMN_NAME].join(', ') + '.');
   }
   var rows = [];
   for (var i = 3; i < values.length; i++) {
@@ -129,10 +148,11 @@ function readAvailabilityRows_(sheet) {
       title: title,
       duration: duration,
       tmdb: tmdb,
-      availability: values[i][availabilityColumn].trim()
+      availability: values[i][availabilityColumn].trim(),
+      poster: values[i][posterColumn].trim()
     });
   }
-  return { rows: rows, availabilityColumn: availabilityColumn, tmdbColumn: tmdbColumn };
+  return { rows: rows, availabilityColumn: availabilityColumn, tmdbColumn: tmdbColumn, posterColumn: posterColumn };
 }
 
 /** Existing text is kept, except services that no longer have the film. Empty cells are filled. */
@@ -207,19 +227,28 @@ function parseMinutes_(duration) {
   return Number(match[1] || 0) * 60 + Number(match[2] || 0);
 }
 
-/** Map each reference to its services; references whose request failed are left out. */
-function fetchServices_(references, token) {
+/**
+ * Map each reference to its poster address ('' if none) and its services (undefined if unknown),
+ * with one request each; references whose request failed are left out.
+ */
+function fetchDetails_(references, token) {
   references = references.filter(function (item, index) { return references.indexOf(item) === index; });
-  var services = {};
-  tmdbFetchAll_(references.map(function (item) { return item + '/watch/providers'; }), token, true).forEach(function (data, index) {
-    if (!data || !data.results) return;
-    var country = data.results[AVAILABILITY_COUNTRY] || {};
-    var providers = (country.flatrate || []).concat(country.ads || []);
-    services[references[index]] = STREAMING_SERVICES.filter(function (service) {
-      return providers.some(function (provider) { return service.provider.test(provider.provider_name); });
-    }).map(function (service) { return service.name; });
+  var details = {};
+  var paths = references.map(function (item) { return item + '?language=fr-FR&append_to_response=watch/providers'; });
+  tmdbFetchAll_(paths, token, true).forEach(function (data, index) {
+    if (!data) return;
+    var detail = { poster: data.poster_path ? CARD_POSTER_URL + data.poster_path : '' };
+    var providersByCountry = (data['watch/providers'] || {}).results;
+    if (providersByCountry) {
+      var country = providersByCountry[AVAILABILITY_COUNTRY] || {};
+      var providers = (country.flatrate || []).concat(country.ads || []);
+      detail.services = STREAMING_SERVICES.filter(function (service) {
+        return providers.some(function (provider) { return service.provider.test(provider.provider_name); });
+      }).map(function (service) { return service.name; });
+    }
+    details[references[index]] = detail;
   });
-  return services;
+  return details;
 }
 
 /** GET several TMDB paths. With skipErrors, a failed request gives null instead of throwing. */

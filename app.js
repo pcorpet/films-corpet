@@ -205,6 +205,12 @@ function availabilityBadges(value) {
   return logos.join("") + text;
 }
 
+// Vignette seulement quand l'endpoint fournit une adresse https; sinon la fiche reste sans image.
+function posterThumbnail(film) {
+  if (!/^https:\/\//i.test(film.poster || "")) return "";
+  return `<img class="film-poster" src="${escapeHtml(film.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer" />`;
+}
+
 function renderFilmCard(film, index) {
   const { score, answered, absentNoMembers } = consensus(film);
   const isSeen = state.seen.has(film.title);
@@ -230,8 +236,10 @@ function renderFilmCard(film, index) {
   const absenceBonus = absentNoMembers.length ? `<p class="absence-bonus">+${absentNoMembers.length * 5} pts · Absents (non) : ${absentNoMembers.map(escapeHtml).join(", ")}</p>` : "";
   return `<article class="film-card ${index === 0 ? "top-pick" : ""}">
     <div class="film-card-top"><span class="rank">${index === 0 ? "NOTRE FAVORI" : `CHOIX N° ${index + 1}`}</span><span class="score-pill">Score ${score}${answered < state.selectedMembers.size ? " · vote partiel" : ""}</span></div>
-    <h3>${escapeHtml(film.title)}</h3><p class="genre-label">${escapeHtml(film.genre || "Genre à préciser")}</p>
-    <div class="film-meta">${age}${runtime}${availability}</div>${absenceBonus}
+    <div class="film-main">${posterThumbnail(film)}
+      <div class="film-text"><h3>${escapeHtml(film.title)}</h3><p class="genre-label">${escapeHtml(film.genre || "Genre à préciser")}</p>
+        <div class="film-meta">${age}${runtime}${availability}</div></div>
+    </div>${absenceBonus}
     <div class="card-bottom"><div class="votes" aria-label="Votes de la famille; survolez un rond pour voir la personne, sa présence et l’effet de son vote">${voteDots}</div>
       <button type="button" class="seen-toggle ${isSeen ? "is-seen" : ""}" data-seen="${escapeHtml(film.title)}">${isSeen ? "✓ Déjà vu" : "Marquer vu"}</button>
     </div></article>`;
@@ -249,6 +257,7 @@ function renderFilms() {
   el("result-count").textContent = `${candidates.length} film${candidates.length > 1 ? "s" : ""} correspondent`;
   el("results-title").textContent = candidates.length ? "Les favoris de la famille" : "Un autre filtre ?";
   el("catalogue-meta").textContent = `${state.films.length} films au catalogue`;
+  grid.querySelectorAll(".film-poster").forEach((image) => image.addEventListener("error", () => image.remove()));
   grid.querySelectorAll("[data-seen]").forEach((button) => button.addEventListener("click", () => {
     const title = button.dataset.seen;
     state.seen.has(title) ? state.seen.delete(title) : state.seen.add(title);
@@ -289,6 +298,8 @@ async function start() {
       }
     } catch { /* L'aperçu local ne fournit pas de lien vers un classeur. */ }
     state.films = state.data.films || [];
+    // TMDB demande à être cité dès qu'une de ses images est affichée.
+    if (state.films.some((film) => String(film.poster || "").startsWith("https://image.tmdb.org/"))) el("data-credit").hidden = false;
     state.selectedMembers = new Set(state.data.members || []);
     setLoading(false);
     renderPeople();
