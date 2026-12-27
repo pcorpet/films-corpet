@@ -201,7 +201,8 @@ function renderFilms() {
   });
   const grid = el("film-grid");
   grid.classList.remove("skeleton-grid");
-  grid.innerHTML = candidates.slice(0, 48).map(renderFilmCard).join("");
+  // Pas de plafond : les films sans vote arrivent en fin de liste, ils doivent rester visibles.
+  grid.innerHTML = candidates.map(renderFilmCard).join("");
   el("empty-state").hidden = candidates.length > 0;
   el("result-count").textContent = `${candidates.length} film${candidates.length > 1 ? "s" : ""} correspondent`;
   el("results-title").textContent = candidates.length ? "Les favoris de la famille" : "Un autre filtre ?";
