@@ -115,13 +115,7 @@ Une correspondance est confirmée automatiquement si le titre est identique et l
 
 ## Affiches
 
-Les deux versions affichent sur chaque fiche l'image dont l'adresse est dans la colonne `Affiche` (créée à droite de `TMDB`). La PWA publique ne la reçoit que si son ancien endpoint renvoie un champ `poster`, ce qui demande d'ajouter cette ligne dans `getFilms` de son projet Apps Script, puis de republier son déploiement :
-
-```js
-poster: cell('Affiche'),
-```
-
-Ne jamais y envoyer le code actuel de `apps-script/`, qui ne répond pas aux appels de la PWA.
+Les deux versions affichent sur chaque fiche l'image dont l'adresse est dans la colonne `Affiche` (créée à droite de `TMDB`). La PWA publique les reçoit de sa passerelle (`apps-script-pwa/`), qui doit être déployée.
 
 `updateAvailability` remplit les cellules `Affiche` **vides** des films dont la colonne `TMDB` est confirmée, et l'ajout d'un film depuis la Web App le fait tout de suite. L'adresse est enregistrée dans la feuille pour que l'affichage n'appelle jamais TMDB. Une cellule remplie n'est jamais écrasée : on peut y coller l'adresse `https` de n'importe quelle image. Après avoir corrigé une correspondance `TMDB`, vider la cellule `Affiche` pour qu'elle soit cherchée à nouveau. Sans image, la fiche de la Web App protégée montre le titre à la place; celle de la PWA reste sans vignette.
 
