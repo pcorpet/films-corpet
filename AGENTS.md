@@ -26,16 +26,13 @@ Ne jamais committer les identifiants OAuth ou jetons (`.clasprc.json`).
 
 ### À chaque modification de `apps-script/`
 
-Depuis la racine du dépôt :
+Une fois la modification fusionnée dans `main`, depuis la racine du dépôt :
 
 ```sh
-npx --yes @google/clasp push
-npx --yes @google/clasp create-version "Description courte de la modification"
-npx --yes @google/clasp deployments
-npx --yes @google/clasp redeploy IDENTIFIANT_DU_DEPLOIEMENT_PROTEGE --versionNumber NUMERO_DE_VERSION --description "Description courte de la modification"
+npm run deploy
 ```
 
-`clasp create-version` crée un instantané immuable du code envoyé. `clasp redeploy` fait pointer le déploiement existant de la Web App protégée vers cette nouvelle version. La syntaxe de redéploiement utilise les options `--versionNumber` et `--description` de la version actuelle de `clasp`.
+La commande (`scripts/deploy.mjs`) passe sur `main`, récupère la dernière version de GitHub, demande la connexion Google si besoin, envoie le code avec `clasp push --force`, puis crée une version et y fait pointer le déploiement protégé. Elle s'arrête s'il reste des modifications non commitées ou des commits absents de GitHub. Elle suppose que `.clasp.json` existe déjà. Le manifeste du dépôt remplace celui du projet : faire les réglages dans `apps-script/appsscript.json`, pas dans l'éditeur.
 
 Il existe aussi un ancien déploiement anonyme utilisé par la PWA (`config.js`). Ne pas le confondre avec le déploiement protégé et ne jamais le redéployer dans le cadre d'une modification de `apps-script/` : les deux modes ont des accès et des usages différents.
 

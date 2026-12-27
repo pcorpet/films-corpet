@@ -1,0 +1,10 @@
+{
+  "name": "films-corpet",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "deploy": "node scripts/deploy.mjs"
+  }
+}
