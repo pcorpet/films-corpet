@@ -1,0 +1,57 @@
+# Publie la Web App protégée (apps-script/) quand son code change sur main.
+# La passerelle de la PWA (apps-script-pwa/) n'est jamais déployée d'ici.
+name: Déployer Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps-script/**']
+  # Lancement à la main : premier essai, ou reprise après un jeton renouvelé.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un seul déploiement à la fois, sans interrompre celui en cours.
+concurrency:
+  group: deploy-apps-script
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Les secrets sont ceux de cet environnement, réservé à main dans les réglages GitHub.
+    environment: apps-script
+    steps:
+      # Actions désignées par leur commit : un tag peut être déplacé.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Écrire la configuration de clasp
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+        run: |
+          missing=0
+          for name in CLASPRC_JSON APPS_SCRIPT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret $name absent de l'environnement apps-script (voir le README)."
+              missing=1
+            fi
+          done
+          [ "$missing" = 0 ] || exit 1
+          umask 077
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          node -e 'require("fs").writeFileSync(".clasp.json", JSON.stringify({ scriptId: process.env.APPS_SCRIPT_ID.trim(), rootDir: "apps-script" }))'
+
+      - name: Déployer
+        run: npm run deploy

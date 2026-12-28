@@ -2,7 +2,11 @@
 
 ## Déployer la Web App Apps Script
 
-Le code de la Web App avec connexion Google est dans `apps-script/`. Après une modification de ce dossier, synchroniser et publier cette version avec `clasp` avant de considérer le changement comme déployé.
+Le code de la Web App avec connexion Google est dans `apps-script/`. Quand un changement de ce dossier arrive sur `main`, la GitHub Action `.github/workflows/deploy-apps-script.yml` le déploie. Ne le considérer comme déployé qu'après la réussite de cette action.
+
+Fusionner dans `main` publie donc l'application : ne pas fusionner sans l'accord demandé pour une mise en production.
+
+L'action lit les secrets `CLASPRC_JSON` et `APPS_SCRIPT_ID` de l'environnement GitHub `apps-script`, réservé à `main` (voir le README). Ne jamais demander leur valeur, ne jamais les afficher, et ne pas donner ces secrets à un workflow déclenché par une pull request. L'action ne déploie jamais `apps-script-pwa/`.
 
 ### Configuration initiale (une fois par poste)
 
@@ -24,15 +28,15 @@ Le dépôt conserve la source serveur sous `apps-script/Code.gs`. Ne pas ajouter
 
 Ne jamais committer les identifiants OAuth ou jetons (`.clasprc.json`).
 
-### À chaque modification de `apps-script/`
+### Déployer à la main
 
-Une fois la modification fusionnée dans `main`, depuis la racine du dépôt :
+Si l'action ne peut pas le faire, une fois la modification fusionnée dans `main`, depuis la racine du dépôt :
 
 ```sh
 npm run deploy
 ```
 
-La commande (`scripts/deploy.mjs`) passe sur `main`, récupère la dernière version de GitHub, demande la connexion Google si besoin, envoie le code avec `clasp push --force`, puis crée une version et y fait pointer le déploiement protégé. Elle s'arrête s'il reste des modifications non commitées ou des commits absents de GitHub. Elle suppose que `.clasp.json` existe déjà. Le manifeste du dépôt remplace celui du projet : faire les réglages dans `apps-script/appsscript.json`, pas dans l'éditeur.
+La commande (`scripts/deploy.mjs`) passe sur `main`, récupère la dernière version de GitHub, demande la connexion Google si besoin, envoie le code avec `clasp push --force`, puis crée une version et y fait pointer le déploiement protégé. Elle s'arrête s'il reste des modifications non commitées ou des commits absents de GitHub. Elle vérifie avant l'envoi que le déploiement protégé appartient au projet visé. Elle suppose que `.clasp.json` existe déjà. Le manifeste du dépôt remplace celui du projet : faire les réglages dans `apps-script/appsscript.json`, pas dans l'éditeur.
 
 La PWA utilise une autre Web App, anonyme et en lecture seule (`config.js`), dont le code est dans `apps-script-pwa/`, dans un projet Apps Script distinct (`.clasp-pwa.json`). Elle se déploie avec `npm run deploy:pwa` (voir le README). Ne pas la confondre avec la Web App protégée, ne jamais envoyer le code de `apps-script/` dans son projet et ne pas y ajouter de fonction d'écriture : les deux modes ont des accès et des usages différents.
 

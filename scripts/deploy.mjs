@@ -1,13 +1,19 @@
 // Publie le main de GitHub sur l'une des deux Web Apps :
 //   npm run deploy       la Web App protégée (apps-script/)
 //   npm run deploy:pwa   la passerelle publique de la PWA (apps-script-pwa/)
+// La GitHub Action .github/workflows/deploy-apps-script.yml lance la première.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Déploiement protégé (celui de l'URL du README).
 const PROTECTED_DEPLOYMENT_ID = 'AKfycbxDvLP84Muu9USOK2tMRv-9JPnbfpCKmprKyLczCS00R6gN8yA4ZY8S9ZYzGikZMUY9xQ';
 const CLASP = ['--yes', '@google/clasp@3.4.1'];
+
+// Sur GitHub, personne ne peut répondre à une connexion Google.
+const ci = process.env.GITHUB_ACTIONS === 'true';
 
 const args = process.argv.slice(2);
 const pwa = args.includes('pwa');
@@ -70,9 +76,42 @@ const deploymentId = pwa
 if (!create && !deploymentId) fail('FILM_API_URL de config.js ne contient pas d’adresse /exec.');
 if (pwa && deploymentId === PROTECTED_DEPLOYMENT_ID) fail('config.js pointe sur la Web App protégée.');
 
-// Connexion Google, demandée seulement la première fois sur ce poste.
-const user = JSON.parse(read('npx', [...CLASP, 'show-authorized-user', '--json']));
-if (!user.loggedIn) clasp('login');
+if (ci) {
+  // L'erreur de JSON.parse recopierait un morceau du secret dans le journal public.
+  let token;
+  try {
+    token = JSON.parse(readFileSync(join(homedir(), '.clasprc.json'), 'utf8')).tokens.default;
+  } catch {}
+  if (!token?.refresh_token) {
+    fail('CLASPRC_JSON n’est pas un fichier de connexion clasp complet (voir le README).');
+  }
+  // GitHub ne masque que le secret entier : masquer aussi chacun de ses jetons.
+  for (const key of ['refresh_token', 'access_token', 'id_token', 'client_secret']) {
+    if (token[key]) console.log(`::add-mask::${token[key]}`);
+  }
+} else {
+  // Connexion Google, demandée seulement la première fois sur ce poste.
+  const user = JSON.parse(read('npx', [...CLASP, 'show-authorized-user', '--json']));
+  if (!user.loggedIn) clasp('login');
+}
+
+// Avant tout envoi : la connexion marche, et le déploiement à mettre à jour appartient bien
+// à ce projet. Sinon un mauvais scriptId écraserait le code d'un autre projet.
+if (!create) {
+  const { status, stdout } = spawnSync(
+    'npx',
+    [...CLASP, '--project', projectFile, 'list-deployments', '--json'],
+    { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'] },
+  );
+  if (status !== 0) {
+    fail(ci
+      ? 'Google refuse l’accès au projet. Si le jeton a expiré ou a été révoqué, mettre à jour CLASPRC_JSON (voir le README).'
+      : `impossible de lire les déploiements. Si la connexion a expiré : npx ${CLASP.join(' ')} login`);
+  }
+  if (!JSON.parse(stdout).some((deployment) => deployment.deploymentId === deploymentId)) {
+    fail(`le projet désigné par ${projectFile} ne contient pas le déploiement à mettre à jour.`);
+  }
+}
 
 const description = read('git', ['log', '-1', '--format=%h %s']);
 // --force : le manifeste du dépôt fait foi, sans question interactive.

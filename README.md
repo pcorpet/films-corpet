@@ -49,6 +49,33 @@ npm run deploy
 
 Elle récupère le dernier `main` de GitHub, envoie `apps-script/` au projet et publie une nouvelle version sur le déploiement protégé existant (son URL ne change pas). La première fois sur un poste, elle ouvre la connexion Google. Elle ne touche pas à la passerelle de la PWA publique, décrite ci-dessous.
 
+### Déploiement automatique depuis GitHub
+
+L'action [`Déployer Apps Script`](.github/workflows/deploy-apps-script.yml) lance `npm run deploy` quand un changement de `apps-script/` arrive sur `main`. On peut aussi la lancer à la main : **Actions > Déployer Apps Script > Run workflow**. Elle ne demande jamais de connexion : elle échoue si un secret manque ou si Google refuse le jeton.
+
+**Mise en place (une fois)**
+
+1. Dans le dépôt sur GitHub, **Settings > Environments > New environment**, nom exact : `apps-script`.
+2. Dans cet environnement, **Deployment branches and tags > Selected branches and tags > Add deployment branch or tag rule** : `main`. Les autres branches n'ont alors pas accès aux secrets.
+3. Toujours dans l'environnement, **Environment secrets > Add environment secret**, deux fois (ne pas les créer comme secrets du dépôt, lisibles depuis toute branche) :
+
+| Nom | Valeur |
+| --- | --- |
+| `APPS_SCRIPT_ID` | L'**ID du script** du projet protégé : le `scriptId` du `.clasp.json` local. |
+| `CLASPRC_JSON` | Tout le contenu d'un fichier de connexion clasp, créé ci-dessous. |
+
+Pour créer une connexion réservée à GitHub, sans toucher à celle du poste :
+
+```bash
+npx --yes @google/clasp@3.4.1 --auth ~/clasprc-github.json login
+```
+
+Copier tout le contenu de `~/clasprc-github.json` dans le secret, puis **supprimer ce fichier**. Avec la CLI GitHub, `gh secret set CLASPRC_JSON --env apps-script < ~/clasprc-github.json` évite le copier-coller. Ne jamais mettre ce contenu dans le dépôt, un ticket ou une conversation.
+
+**Ce que ce jeton permet** : agir avec clasp sur **tous** les projets Apps Script du compte, pas seulement celui-ci. Pour limiter ce risque, on peut créer un compte Google dédié, l'inviter comme éditeur du seul projet protégé, activer pour lui l'API Apps Script, et faire la connexion ci-dessus avec ce compte. Il n'est pas vérifié qu'un éditeur non propriétaire puisse mettre à jour le déploiement existant : lancer l'action à la main pour le savoir, puis contrôler que l'application s'ouvre toujours. Les comptes de service ne sont pas une solution : la documentation de clasp les dit expérimentaux et non fonctionnels.
+
+**Si le jeton ne marche plus** (accès révoqué, six mois sans utilisation, règle de session d'un compte d'entreprise) : refaire la connexion, remplacer `CLASPRC_JSON` et relancer l'action. Pour couper l'accès, retirer clasp dans les [accès tiers du compte Google](https://myaccount.google.com/permissions), ce qui déconnecte aussi les postes.
+
 Le projet doit aussi avoir ces propriétés de script (**Paramètres du projet > Propriétés du script**) : `SPREADSHEET_ID` (l'identifiant du Google Sheet), et facultativement `FILM_SHEET_NAME` (défaut `Films`) et `MEMBERS_SHEET_NAME` (défaut `Personnes`).
 
 ## Passerelle de la PWA publique (`apps-script-pwa/`)
@@ -135,7 +162,7 @@ Le fichier `apps-script/appsscript.json` est versionné. Il règle comment la We
 
 Conséquence à connaître : toute personne qui a des droits d'édition sur le Google Sheet peut modifier les votes de n'importe quel membre depuis la Web App, puisque `saveVote` ne vérifie pas l'identité du visiteur. Si cela devient un problème, la solution est de restreindre le partage du classeur, ou de passer à `"access": "DOMAIN"` ou `ANYONE_WITH_GOOGLE_ACCOUNT` pour exiger une connexion Google (ce qui ne change pas le contrôle par la feuille).
 
-Après toute modification de ce fichier, republier avec `clasp push` puis une nouvelle version du déploiement.
+Une fois fusionnée dans `main`, toute modification de ce fichier est publiée comme le reste de `apps-script/`.
 
 ## État
 
