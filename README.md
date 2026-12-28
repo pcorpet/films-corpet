@@ -80,7 +80,7 @@ npm run deploy:pwa
 
 ## Ajouter un film
 
-Dans la Web App protégée, **+ Ajouter un film** cherche le titre sur TMDB (films et séries), préremplit âge, durée, genre et plateformes (l'affiche est enregistrée avec la ligne), puis ajoute une ligne à la feuille après vérification. L'âge vient de la classification française, souvent plus souple que le PEGI de la famille : à relire. Sans `TMDB_TOKEN` (voir ci-dessous), la saisie se fait à la main.
+Dans la Web App protégée, **+ Ajouter un film** cherche le titre sur TMDB (films et séries), ajoute directement une ligne à la feuille avec âge, durée, genre et plateformes (l'affiche est enregistrée avec la ligne). Le formulaire ne s'ouvre que s'il y a un doute : film déjà listé, titre proche, ou fiche TMDB introuvable. L'âge vient de la classification française, souvent plus souple que le PEGI de la famille : à relire. Sans `TMDB_TOKEN` (voir ci-dessous), la saisie se fait à la main.
 
 Les doublons sont signalés dès la saisie. Une fiche TMDB déjà listée ou un titre identique sont refusés (pour un remake, préciser l'année dans le titre : les votes sont rattachés au titre). Un titre seulement proche demande une confirmation.
 
