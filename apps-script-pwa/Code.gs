@@ -38,6 +38,7 @@ function getFilms() {
   var memberData = getMemberData(spreadsheet, membersSheetName);
   var memberHeaders = memberData.members;
   var memberColumns = memberHeaders.map(function (name) { return headers.indexOf(name); });
+  var bigScreenColumn = bigScreenColumn_(headers);
   var films = values.slice(3).filter(function (row) { return row[0] && row[0].trim(); }).map(function (row) {
     var votes = {};
     memberHeaders.forEach(function (name, index) {
@@ -55,10 +56,20 @@ function getFilms() {
       genre: cell('Type de film'),
       availability: cell('Dispo sur'),
       poster: /^https:\/\//i.test(cell('Affiche')) ? cell('Affiche') : '',
+      bigScreen: bigScreenColumn >= 0 && textKey_(row[bigScreenColumn]) === 'oui',
       votes: votes
     };
   });
-  return { members: memberHeaders, memberInfo: memberData.memberInfo, films: films, spreadsheetUrl: spreadsheet.getUrl() };
+  return { members: memberHeaders, memberInfo: memberData.memberInfo, films: films, hasBigScreen: bigScreenColumn >= 0, spreadsheetUrl: spreadsheet.getUrl() };
+}
+
+/** "Sur Grand Ecran " and "sur grand écran" name the same column; "Oui" and "oui" the same answer. */
+function textKey_(value) {
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+function bigScreenColumn_(headers) {
+  return headers.map(textKey_).indexOf('sur grand ecran');
 }
 
 /** Read member names and details from the spreadsheet, never from source code. */

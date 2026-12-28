@@ -129,6 +129,9 @@ function matchesFilters(film) {
   const duration = parseDuration(film.duration);
   if (duration !== null && duration > maxDuration) return false;
   if (el("genre-filter").value && film.genre !== el("genre-filter").value) return false;
+  const bigScreen = state.data?.hasBigScreen ? el("big-screen-filter").value : "all";
+  if (bigScreen === "only" && !film.bigScreen) return false;
+  if (bigScreen === "without" && film.bigScreen) return false;
   const isSeen = state.seen.has(film.title);
   if (el("watched-filter").value === "unseen" && isSeen) return false;
   if (el("watched-filter").value === "seen" && !isSeen) return false;
@@ -182,13 +185,14 @@ function renderFilmCard(film, index) {
   const age = film.age ? `<span class="meta-pill age">PEGI ${escapeHtml(film.age)}</span>` : "";
   const runtime = film.duration ? `<span class="meta-pill">${escapeHtml(film.duration)}</span>` : "";
   const availability = availabilityBadges(film.availability);
+  const bigScreen = state.data?.hasBigScreen ? `<button type="button" class="big-screen-toggle" aria-pressed="${Boolean(film.bigScreen)}" data-big-screen="${escapeHtml(film.title)}">${film.bigScreen ? "✓ À voir sur grand écran" : "+ Grand écran"}</button>` : "";
   const absenceBonus = absentNoMembers.length ? `<p class="absence-bonus">+${absentNoMembers.length * 5} pts · Absents (non) : ${absentNoMembers.map(escapeHtml).join(", ")}</p>` : "";
   return `<article class="film-card ${index === 0 ? "top-pick" : ""}">
     <div class="film-card-top"><span class="rank">${index === 0 ? "NOTRE FAVORI" : `CHOIX N° ${index + 1}`}</span><span class="score-pill">Score ${score}${answered < state.selectedMembers.size ? " · vote partiel" : ""}</span></div>
     <div class="film-main">${posterThumbnail(film)}
       <div class="film-text"><h3>${escapeHtml(film.title)}</h3><p class="genre-label">${escapeHtml(film.genre || "Genre à préciser")}</p>
         <div class="film-meta">${age}${runtime}${availability}</div></div>
-    </div>${absenceBonus}
+    </div>${bigScreen}${absenceBonus}
     <div class="card-bottom"><div class="votes" aria-label="Votes de la famille; survolez un rond pour voir la personne, sa présence et l’effet de son vote">${voteDots}</div>
       <button type="button" class="seen-toggle ${isSeen ? "is-seen" : ""}" data-seen="${escapeHtml(film.title)}">${isSeen ? "✓ Déjà vu" : "Marquer vu"}</button>
     </div></article>`;
@@ -214,11 +218,12 @@ function renderFilms() {
     try { localStorage.setItem(FAMILY_KEY, JSON.stringify([...state.seen])); } catch { /* L'état reste valable pour cette session. */ }
     renderFilms();
   }));
+  grid.querySelectorAll("[data-big-screen]").forEach((button) => button.addEventListener("click", () => toggleBigScreen(button.dataset.bigScreen)));
   grid.querySelectorAll("[data-vote-member]").forEach((button) => button.addEventListener("click", () => editVote(button)));
 }
 
 let activeVote = null;
-const voteSaveRevisions = new Map();
+const saveRevisions = new Map();
 let toastTimer = null;
 
 function showSaveToast(message, type) {
@@ -246,49 +251,69 @@ function editVote(button) {
   el("vote-dialog").querySelector("[data-vote-choice]").focus();
 }
 
-function saveSelectedVote(value) {
-  if (!activeVote) return;
-  const { film: title, member } = activeVote;
-  const film = state.films.find((item) => item.title === title);
-  if (!film) return;
-  const previousVote = film.votes?.[member] ?? null;
-  const revisionKey = `${title}\u0000${member}`;
-  const revision = (voteSaveRevisions.get(revisionKey) || 0) + 1;
-  voteSaveRevisions.set(revisionKey, revision);
+// Affiche le changement tout de suite, puis l'enregistre; en cas d'échec, relit la feuille.
+function saveChange({ key, apply, rollback, send, labels }) {
+  const revision = (saveRevisions.get(key) || 0) + 1;
+  saveRevisions.set(key, revision);
+  const isLatest = () => saveRevisions.get(key) === revision;
 
-  film.votes[member] = value === "" ? null : value;
+  apply();
   state.data.films = state.films;
-  el("vote-dialog").close();
-  activeVote = null;
   renderFilms();
-  showSaveToast("Enregistrement du vote…", "pending");
+  showSaveToast(labels.pending, "pending");
 
-  window.google.script.run
-    .withSuccessHandler(() => {
-      if (voteSaveRevisions.get(revisionKey) === revision) showSaveToast("Vote enregistré", "success");
-    })
+  send(window.google.script.run
+    .withSuccessHandler(() => { if (isLatest()) showSaveToast(labels.success, "success"); })
     .withFailureHandler((error) => {
-      if (voteSaveRevisions.get(revisionKey) !== revision) return;
-      const message = error?.message || "Le vote n’a pas pu être enregistré.";
+      if (!isLatest()) return;
+      const message = error?.message || labels.failure;
       window.google.script.run
         .withSuccessHandler((data) => {
-          if (voteSaveRevisions.get(revisionKey) !== revision) return;
+          if (!isLatest()) return;
           state.data = data;
           state.films = data.films || [];
           renderFilms();
           showSaveToast(`${message} Les données du serveur ont été rechargées.`, "error");
         })
         .withFailureHandler(() => {
-          if (voteSaveRevisions.get(revisionKey) !== revision) return;
-          const currentFilm = state.films.find((item) => item.title === title);
-          if (currentFilm) currentFilm.votes[member] = previousVote;
+          if (!isLatest()) return;
+          rollback();
           state.data.films = state.films;
           renderFilms();
-          showSaveToast(`${message} L’ancien vote a été rétabli dans l’affichage.`, "error");
+          showSaveToast(`${message} ${labels.restored}`, "error");
         })
         .getFilmsForViewer();
-    })
-    .saveVote(title, member, value);
+    }));
+}
+
+function saveSelectedVote(value) {
+  if (!activeVote) return;
+  const { film: title, member } = activeVote;
+  const film = state.films.find((item) => item.title === title);
+  if (!film) return;
+  const previousVote = film.votes?.[member] ?? null;
+  el("vote-dialog").close();
+  activeVote = null;
+  saveChange({
+    key: `${title}\u0000${member}`,
+    apply: () => { film.votes[member] = value === "" ? null : value; },
+    rollback: () => { const current = state.films.find((item) => item.title === title); if (current) current.votes[member] = previousVote; },
+    send: (run) => run.saveVote(title, member, value),
+    labels: { pending: "Enregistrement du vote…", success: "Vote enregistré", failure: "Le vote n’a pas pu être enregistré.", restored: "L’ancien vote a été rétabli dans l’affichage." }
+  });
+}
+
+function toggleBigScreen(title) {
+  const film = state.films.find((item) => item.title === title);
+  if (!film || !window.google?.script?.run) return;
+  const previous = Boolean(film.bigScreen);
+  saveChange({
+    key: `${title}\u0000grand-ecran`,
+    apply: () => { film.bigScreen = !previous; },
+    rollback: () => { const current = state.films.find((item) => item.title === title); if (current) current.bigScreen = previous; },
+    send: (run) => run.saveBigScreen(title, !previous),
+    labels: { pending: "Enregistrement…", success: previous ? "Retiré des films à voir sur grand écran" : "Ajouté aux films à voir sur grand écran", failure: "La modification n’a pas pu être enregistrée.", restored: "L’affichage précédent a été rétabli." }
+  });
 }
 
 document.querySelectorAll("[data-vote-choice]").forEach((button) => button.addEventListener("click", () => {
@@ -331,12 +356,13 @@ async function start() {
     state.selectedMembers = new Set(state.data.members || []);
     setLoading(false);
     renderPeople();
+    el("big-screen-field").hidden = !state.data.hasBigScreen;
     renderGenres();
     refreshAgeLimitLabel();
     renderFilms();
     el("add-film").hidden = !window.google?.script?.run;
     if (!touchInput) document.addEventListener("keydown", handleMemberShortcut);
-    ["search", "age-filter", "duration-filter", "genre-filter", "watched-filter"].forEach((id) => el(id).addEventListener(id === "search" ? "input" : "change", renderFilms));
+    ["search", "age-filter", "duration-filter", "genre-filter", "watched-filter", "big-screen-filter"].forEach((id) => el(id).addEventListener(id === "search" ? "input" : "change", renderFilms));
     el("select-all").addEventListener("click", () => { state.selectedMembers = new Set(state.data.members); renderPeople(); refreshAgeLimitLabel(); renderFilms(); });
   } catch (error) { setLoading(false); showError(error); }
 }

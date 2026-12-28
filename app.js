@@ -180,6 +180,9 @@ function matchesFilters(film) {
   const duration = parseDuration(film.duration);
   if (duration !== null && duration > maxDuration) return false;
   if (el("genre-filter").value && film.genre !== el("genre-filter").value) return false;
+  const bigScreen = state.data?.hasBigScreen ? el("big-screen-filter").value : "all";
+  if (bigScreen === "only" && !film.bigScreen) return false;
+  if (bigScreen === "without" && film.bigScreen) return false;
   const isSeen = state.seen.has(film.title);
   if (el("watched-filter").value === "unseen" && isSeen) return false;
   if (el("watched-filter").value === "seen" && !isSeen) return false;
@@ -233,12 +236,13 @@ function renderFilmCard(film, index) {
   const age = film.age ? `<span class="meta-pill age">PEGI ${escapeHtml(film.age)}</span>` : "";
   const runtime = film.duration ? `<span class="meta-pill">${escapeHtml(film.duration)}</span>` : "";
   const availability = availabilityBadges(film.availability);
+  const bigScreen = film.bigScreen ? `<span class="meta-pill big-screen">🎬 Grand écran</span>` : "";
   const absenceBonus = absentNoMembers.length ? `<p class="absence-bonus">+${absentNoMembers.length * 5} pts · Absents (non) : ${absentNoMembers.map(escapeHtml).join(", ")}</p>` : "";
   return `<article class="film-card ${index === 0 ? "top-pick" : ""}">
     <div class="film-card-top"><span class="rank">${index === 0 ? "NOTRE FAVORI" : `CHOIX N° ${index + 1}`}</span><span class="score-pill">Score ${score}${answered < state.selectedMembers.size ? " · vote partiel" : ""}</span></div>
     <div class="film-main">${posterThumbnail(film)}
       <div class="film-text"><h3>${escapeHtml(film.title)}</h3><p class="genre-label">${escapeHtml(film.genre || "Genre à préciser")}</p>
-        <div class="film-meta">${age}${runtime}${availability}</div></div>
+        <div class="film-meta">${age}${runtime}${bigScreen}${availability}</div></div>
     </div>${absenceBonus}
     <div class="card-bottom"><div class="votes" aria-label="Votes de la famille; survolez un rond pour voir la personne, sa présence et l’effet de son vote">${voteDots}</div>
       <button type="button" class="seen-toggle ${isSeen ? "is-seen" : ""}" data-seen="${escapeHtml(film.title)}">${isSeen ? "✓ Déjà vu" : "Marquer vu"}</button>
@@ -304,11 +308,12 @@ async function start() {
     state.selectedMembers = new Set(state.data.members || []);
     setLoading(false);
     renderPeople();
+    el("big-screen-field").hidden = !state.data.hasBigScreen;
     renderGenres();
     refreshAgeLimitLabel();
     renderFilms();
     if (!touchInput) document.addEventListener("keydown", handleMemberShortcut);
-    ["search", "age-filter", "duration-filter", "genre-filter", "watched-filter"].forEach((id) => el(id).addEventListener(id === "search" ? "input" : "change", renderFilms));
+    ["search", "age-filter", "duration-filter", "genre-filter", "watched-filter", "big-screen-filter"].forEach((id) => el(id).addEventListener(id === "search" ? "input" : "change", renderFilms));
     el("select-all").addEventListener("click", () => { state.selectedMembers = new Set(state.data.members); renderPeople(); refreshAgeLimitLabel(); renderFilms(); });
   } catch (error) { setLoading(false); showError(error); }
 }

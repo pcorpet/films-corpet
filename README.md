@@ -113,6 +113,10 @@ Les doublons sont signalés dès la saisie. Une fiche TMDB déjà listée ou un 
 
 La nouvelle ligne est insérée juste au-dessus du dernier film, dont elle reprend les formules et la mise en forme, sans les votes.
 
+## Films à voir sur grand écran
+
+Ajouter à la feuille une colonne `Sur grand écran` (en-tête en ligne 3, dans la zone filtrée pour suivre les tris) et mettre `oui` pour les films concernés. Les deux versions proposent alors un filtre **Grand écran** dans « Plus d'options ». La Web App protégée permet aussi de le changer depuis chaque fiche; la PWA reste en lecture seule. Sans cette colonne, rien ne s'affiche. Pour la PWA, redéployer sa passerelle avec `npm run deploy:pwa`.
+
 ## Disponibilité sur les plateformes
 
 `updateAvailability` (dans `apps-script/Availability.gs`) met à jour la colonne `Dispo sur` pour Netflix, Disney+ et Amazon Prime en France, abonnement seulement. Les données viennent de JustWatch via l'API gratuite de TMDB; ces deux sources doivent rester citées en pied de page.
