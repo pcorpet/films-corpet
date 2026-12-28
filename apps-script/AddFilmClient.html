@@ -71,17 +71,57 @@ function renderSearchResults({ enabled, results }) {
   el("add-results").querySelectorAll("[data-result]").forEach((button) => button.addEventListener("click", () => pickResult(results[Number(button.dataset.result)])));
 }
 
+// A TMDB pick is added straight away, with the duration, PEGI and genre TMDB gives.
+// The form opens only when there is a doubt: a film already listed, a similar title, or a failed lookup.
 function pickResult(film) {
   const request = ++adding.request;
   el("add-results").querySelectorAll("button").forEach((button) => { button.disabled = true; });
   el("add-search-status").textContent = "Chargement de la fiche…";
-  const open = (details) => {
+  const openForm = (details, message = "") => {
     if (request !== adding.request) return;
     el("add-results").querySelectorAll("button").forEach((button) => { button.disabled = false; });
     el("add-search-status").textContent = "";
     showForm(film, details);
+    if (message) el("add-warning").textContent = message;
   };
-  runServer("getFilmToAdd", film.reference, open, () => open({}));
+  runServer("getFilmToAdd", film.reference, (details) => {
+    if (request !== adding.request) return;
+    if (film.duplicate) return openForm(details);
+    el("add-search-status").textContent = "Ajout en cours…";
+    addPickedFilm(film, details, request, openForm);
+  }, () => openForm({}));
+}
+
+function addPickedFilm(film, details, request, openForm) {
+  const payload = {
+    title: film.title || "", age: details.age || "", duration: details.duration || "",
+    genre: matchingGenre(details.genre), reference: film.reference || "", confirmSimilar: false
+  };
+  adding.saving = true;
+  runServer("addFilm", payload, (result) => {
+    adding.saving = false;
+    if (result.added) {
+      showAddedFilm(result);
+      if (request === adding.request) el("add-dialog").close();
+      return;
+    }
+    // Listed since the search: the form shows why, and the family decides.
+    const { level, title } = result.duplicate;
+    const message = level === "same" ? `Déjà dans la liste : « ${title} ». Rien n’a été ajouté.` : `Titre proche déjà dans la liste : « ${title} ».`;
+    if (request !== adding.request) return showSaveToast(`Non ajouté : « ${title} » est déjà dans la liste.`, "error");
+    openForm(details, message);
+  }, (error) => {
+    adding.saving = false;
+    const message = error?.message || "Le film n’a pas pu être ajouté.";
+    if (request !== adding.request) return showSaveToast(message, "error");
+    openForm(details, message);
+  });
+}
+
+// The genre as the list already spells it, so that the sheet keeps one spelling per genre.
+function matchingGenre(genre) {
+  const genres = [...el("add-genres").options].map((option) => option.value);
+  return genres.find((known) => titleKey(known) === titleKey(genre || "")) || genre || "";
 }
 
 function showForm(film, details) {
@@ -94,8 +134,7 @@ function showForm(film, details) {
   el("add-title").value = title;
   el("add-age").value = details.age || "";
   el("add-duration").value = details.duration || "";
-  const genres = [...el("add-genres").options].map((option) => option.value);
-  el("add-genre").value = genres.find((genre) => titleKey(genre) === titleKey(details.genre || "")) || details.genre || "";
+  el("add-genre").value = matchingGenre(details.genre);
   el("add-availability").textContent = !adding.reference ? ""
     : !details.duration && !details.genre ? "Fiche TMDB incomplète : complétez à la main."
     : `${details.availability ? `Disponible sur ${details.availability}.` : "Sur aucune de nos plateformes."}${details.age ? " L’âge vient de la classification française : à vérifier." : ""}`;
