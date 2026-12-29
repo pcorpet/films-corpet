@@ -10,7 +10,9 @@ const touchInput = navigator.maxTouchPoints > 0 || (window.matchMedia && window.
 
 function setupThemePicker() {
   const picker = el("theme-select");
-  let theme = "cinema";
+  // Sans choix enregistré, on suit le système : sombre → « Séance de nuit », sinon « Cinéma classique ».
+  const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  let theme = prefersDark ? "nuit" : "cinema";
   try {
     const saved = localStorage.getItem(THEME_KEY);
     if (THEMES.has(saved)) theme = saved;
