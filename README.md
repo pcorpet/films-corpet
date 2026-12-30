@@ -76,7 +76,7 @@ Copier tout le contenu de `~/clasprc-github.json` dans le secret, puis **supprim
 
 **Si le jeton ne marche plus** (accès révoqué, six mois sans utilisation, règle de session d'un compte d'entreprise) : refaire la connexion, remplacer `CLASPRC_JSON` et relancer l'action. Pour couper l'accès, retirer clasp dans les [accès tiers du compte Google](https://myaccount.google.com/permissions), ce qui déconnecte aussi les postes.
 
-Le projet doit aussi avoir ces propriétés de script (**Paramètres du projet > Propriétés du script**) : `SPREADSHEET_ID` (l'identifiant du Google Sheet), et facultativement `FILM_SHEET_NAME` (défaut `Films`) et `MEMBERS_SHEET_NAME` (défaut `Personnes`).
+Le projet doit aussi avoir ces propriétés de script (**Paramètres du projet > Propriétés du script**) : `SPREADSHEET_ID` (l'identifiant du Google Sheet), et facultativement `FILM_SHEET_NAME` (défaut `Films`), `MEMBERS_SHEET_NAME` (défaut `Personnes`) et `VIEWS_SHEET_NAME` (défaut `Vu`).
 
 ## Passerelle de la PWA publique (`apps-script-pwa/`)
 
@@ -84,7 +84,7 @@ La PWA publique lit le catalogue par une seconde Web App, en lecture seule et sa
 
 Elle doit avoir **son propre projet Apps Script**, distinct de celui de la Web App protégée. Mise en place, une fois :
 
-1. Créer un projet vide sur `script.google.com` et ajouter la propriété de script `SPREADSHEET_ID` (et, si besoin, `FILM_SHEET_NAME` et `MEMBERS_SHEET_NAME`).
+1. Créer un projet vide sur `script.google.com` et ajouter la propriété de script `SPREADSHEET_ID` (et, si besoin, `FILM_SHEET_NAME`, `MEMBERS_SHEET_NAME` et `VIEWS_SHEET_NAME`).
 2. Créer `.clasp-pwa.json` à la racine du dépôt (ignoré par Git) :
 
    ```json
@@ -112,6 +112,16 @@ Dans la Web App protégée, **+ Ajouter un film** cherche le titre sur TMDB (fil
 Les doublons sont signalés dès la saisie. Une fiche TMDB déjà listée ou un titre identique sont refusés (pour un remake, préciser l'année dans le titre : les votes sont rattachés au titre). Un titre seulement proche demande une confirmation.
 
 La nouvelle ligne est insérée juste au-dessus du dernier film, dont elle reprend les formules et la mise en forme, sans les votes.
+
+## Films vus
+
+L'onglet `Vu` a une ligne par visionnage, avec les colonnes `Date`, `Film` (le titre du catalogue, majuscules indifférentes) et `Qui ?` (les initiales des prénoms, par exemple `APT`). Deux personnes ne doivent donc pas avoir la même initiale.
+
+Le filtre **À voir** propose « Pas vus récemment » (par défaut), « Pas encore vus », « Tout le catalogue » et « Vus récemment », récemment voulant dire depuis moins de six mois. Un visionnage compte si au moins une des personnes présentes y était. Une ligne sans initiales compte pour tout le monde; sans date, elle compte comme un visionnage ancien.
+
+Dans la Web App protégée, **Marquer vu** ajoute tout de suite une ligne à la date du jour avec les initiales des personnes présentes, ou complète celle du même film le même jour; **Annuler** la retire pendant quelques secondes. La PWA ne fait que lire : sa passerelle publique renvoie les dates et les initiales de chaque visionnage (à redéployer avec `npm run deploy:pwa`).
+
+La recherche par titre ignore tous les filtres et les votes.
 
 ## Films à voir sur grand écran
 

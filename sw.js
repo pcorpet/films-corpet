@@ -1,4 +1,4 @@
-const CACHE_NAME = "films-corpet-shell-v13";
+const CACHE_NAME = "films-corpet-shell-v14";
 const APP_SHELL = [
   "./",
   "./index.html",

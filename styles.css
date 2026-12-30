@@ -218,6 +218,7 @@ body {
 .streaming-badge { display: inline-flex; }
 .streaming-logo { width: 20px; height: 20px; }
 .absence-bonus { display: inline-flex; align-self: flex-start; margin: 9px 0 0; padding: 5px 8px; border-radius: 6px; background: #f4eee0; color: #79633a; font-size: 9px; line-height: 1.35; }
+.last-view { margin: 8px 0 0; color: var(--muted); font-size: 10px; }
 .card-bottom { border-top: 1px solid #efebe2; margin-top: auto; padding-top: 11px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .votes { display: flex; gap: 4px; flex-wrap: wrap; }
 .vote-dot { border-radius: 50%; width: 18px; height: 18px; display: grid; place-items: center; font-size: 9px; font-weight: 700; background: var(--vote-none-bg); color: var(--vote-none-ink); }
@@ -226,9 +227,6 @@ body {
 .vote-dot.neutral { background: var(--vote-neutral-bg); color: var(--violet); }
 .vote-dot.absent { opacity: .55; outline: 1px dashed #aaa497; outline-offset: 1px; }
 .vote-dot:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-.seen-toggle { border: 0; background: none; padding: 4px; color: var(--muted); font-family: inherit; font-size: 10px; font-weight: 500; cursor: pointer; white-space: nowrap; }
-.seen-toggle:hover { color: var(--green); }
-.seen-toggle.is-seen { color: var(--green); font-weight: 700; }
 .empty-state { padding: 42px 15px; text-align: center; background: var(--card); border: 1px dashed #d8d2c5; border-radius: 14px; }
 .empty-state > span { font-size: 25px; }
 .empty-state h3 { font-size: 17px; margin: 10px 0 5px; }
@@ -297,7 +295,6 @@ button:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px soli
   .film-grid { grid-template-columns: 1fr; gap: 10px; }
   .film-card { min-height: 164px; padding: 16px; }
   .film-card h3 { font-size: 18px; }
-  .seen-toggle { min-height: 44px; padding: 8px 4px 8px 10px; font-size: 11px; }
   .results-section { padding-top: 20px; }
   .results-heading { align-items: flex-end; margin-bottom: 12px; }
   .results-heading > div { min-width: 0; }

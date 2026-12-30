@@ -100,6 +100,7 @@ function getFilms() {
   var memberHeaders = memberData.members;
   var memberColumns = memberHeaders.map(function (name) { return headers.indexOf(name); });
   var bigScreenColumn = bigScreenColumn_(headers);
+  var views = readViews_(spreadsheet);
   var films = values.slice(3).filter(function (row) { return row[0] && row[0].trim(); }).map(function (row) {
     var votes = {};
     memberHeaders.forEach(function (name, index) {
@@ -118,7 +119,8 @@ function getFilms() {
       availability: cell('Dispo sur'),
       poster: /^https:\/\//i.test(cell('Affiche')) ? cell('Affiche') : '',
       bigScreen: bigScreenColumn >= 0 && textKey_(row[bigScreenColumn]) === 'oui',
-      votes: votes
+      votes: votes,
+      views: views[viewKey_(cell('Film'))] || []
     };
   });
   return { members: memberHeaders, memberInfo: memberData.memberInfo, films: films, hasBigScreen: bigScreenColumn >= 0, spreadsheetUrl: spreadsheet.getUrl() };
@@ -131,6 +133,45 @@ function textKey_(value) {
 
 function bigScreenColumn_(headers) {
   return headers.map(textKey_).indexOf('sur grand ecran');
+}
+
+/** Where the columns of the viewings sheet are, or null if the headers are missing. */
+function viewsLayout_(values) {
+  for (var i = 0; i < Math.min(values.length, 5); i++) {
+    var keys = values[i].map(function (value) { return textKey_(value).replace(/\s*\?$/, ''); });
+    var layout = { header: i, date: keys.indexOf('date'), film: keys.indexOf('film'), who: keys.indexOf('qui') };
+    if (layout.date >= 0 && layout.film >= 0 && layout.who >= 0) return layout;
+  }
+  return null;
+}
+
+/** A film is named the same in both sheets, ignoring case and stray spaces. */
+function viewKey_(title) {
+  return String(title || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+}
+
+/** "yyyy-MM-dd" from a date cell or a typed "31/12/2026"; '' when unknown. */
+function isoDate_(value, timeZone) {
+  if (Object.prototype.toString.call(value) === '[object Date]') return Utilities.formatDate(value, timeZone, 'yyyy-MM-dd');
+  var match = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/.exec(String(value || ''));
+  return match ? match[3] + '-' + ('0' + match[2]).slice(-2) + '-' + ('0' + match[1]).slice(-2) : '';
+}
+
+/** Every viewing of each film, keyed by viewKey_. */
+function readViews_(spreadsheet) {
+  var sheet = spreadsheet.getSheetByName(PropertiesService.getScriptProperties().getProperty('VIEWS_SHEET_NAME') || 'Vu');
+  if (!sheet) return {};
+  var values = sheet.getDataRange().getValues();
+  var layout = viewsLayout_(values);
+  if (!layout) return {};
+  var timeZone = spreadsheet.getSpreadsheetTimeZone();
+  var views = Object.create(null);
+  values.slice(layout.header + 1).forEach(function (row) {
+    var key = viewKey_(row[layout.film]);
+    if (!key) return;
+    (views[key] = views[key] || []).push({ date: isoDate_(row[layout.date], timeZone), who: String(row[layout.who] || '').trim() });
+  });
+  return views;
 }
 
 /** Read member names and details from the spreadsheet, never from source code. */

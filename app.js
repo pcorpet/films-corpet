@@ -1,10 +1,9 @@
-const FAMILY_KEY = "films-corpet-seen-v1";
 const CACHE_KEY = "films-corpet-catalogue-v1";
 const OFFLINE_KEY = "films-corpet-catalogue-offline-v1";
 const THEME_KEY = "films-corpet-theme-v1";
 const THEMES = new Set(["cinema", "nuit", "retro", "minimal", "pop", "foret", "rose", "mono"]);
 const CACHE_TTL = 3 * 60 * 1000;
-const state = { data: null, selectedMembers: new Set(), films: [], genres: [], seen: new Set() };
+const state = { data: null, selectedMembers: new Set(), films: [], genres: [] };
 const el = (id) => document.getElementById(id);
 const touchInput = navigator.maxTouchPoints > 0 || (window.matchMedia && window.matchMedia("(pointer: coarse), (max-width: 600px)").matches);
 
@@ -27,11 +26,6 @@ function setupThemePicker() {
 }
 
 setupThemePicker();
-
-function readSeen() {
-  try { return new Set(JSON.parse(localStorage.getItem(FAMILY_KEY) || "[]")); }
-  catch { return new Set(); }
-}
 
 function loadJsonp(url) {
   return new Promise((resolve, reject) => {
@@ -172,11 +166,51 @@ function renderGenres() {
   el("genre-filter").innerHTML = '<option value="">Tous les genres</option>' + genres.map((genre) => `<option value="${escapeHtml(genre)}">${escapeHtml(genre)}</option>`).join("");
 }
 
+// Un visionnage compte si une personne présente y était; sans initiales, il compte pour tous.
+function seenByPresent(film) {
+  const initials = [...state.selectedMembers].map((name) => name.charAt(0).toLocaleUpperCase("fr"));
+  return (film.views || []).filter(({ who }) => !who || initials.some((initial) => who.toLocaleUpperCase("fr").includes(initial)));
+}
+
+function isoDay(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+// « Récemment » : depuis moins de six mois. Une date inconnue est ancienne.
+function recentSince() {
+  const now = new Date();
+  const lastDay = new Date(now.getFullYear(), now.getMonth() - 5, 0).getDate();
+  return isoDay(new Date(now.getFullYear(), now.getMonth() - 6, Math.min(now.getDate(), lastDay)));
+}
+
+function matchesWatched(film) {
+  const filter = el("watched-filter").value;
+  if (filter === "all") return true;
+  const views = seenByPresent(film);
+  if (filter === "never") return views.length === 0;
+  const since = recentSince();
+  const recent = views.some(({ date }) => date > since);
+  return filter === "recent" ? recent : !recent;
+}
+
+function lastViewLabel(film) {
+  const views = film.views || [];
+  if (!views.length) return "";
+  const last = views.reduce((best, view) => (view.date >= best.date ? view : best));
+  const date = last.date ? ` le ${last.date.split("-").reverse().join("/")}` : "";
+  return `<p class="last-view">Vu${date}${last.who ? ` par ${escapeHtml(last.who)}` : ""}</p>`;
+}
+
+function searchQuery() {
+  return el("search").value.trim().toLocaleLowerCase("fr");
+}
+
 function matchesFilters(film) {
+  // Chercher un titre le retrouve toujours, quels que soient les votes et les filtres.
+  const query = searchQuery();
+  if (query) return film.title.toLocaleLowerCase("fr").includes(query);
   const selected = consensus(film);
   if (selected.veto || selected.absentWanted || state.selectedMembers.size === 0) return false;
-  const query = el("search").value.trim().toLocaleLowerCase("fr");
-  if (query && !film.title.toLocaleLowerCase("fr").includes(query)) return false;
   if (film.age && film.age > activeAgeLimit()) return false;
   const maxDuration = Number(el("duration-filter").value);
   const duration = parseDuration(film.duration);
@@ -185,10 +219,7 @@ function matchesFilters(film) {
   const bigScreen = state.data?.hasBigScreen ? el("big-screen-filter").value : "all";
   if (bigScreen === "only" && !film.bigScreen) return false;
   if (bigScreen === "without" && film.bigScreen) return false;
-  const isSeen = state.seen.has(film.title);
-  if (el("watched-filter").value === "unseen" && isSeen) return false;
-  if (el("watched-filter").value === "seen" && !isSeen) return false;
-  return true;
+  return matchesWatched(film);
 }
 
 // Badges simplifiés (pas les logos officiels), dessinés ici pour rester disponibles hors ligne.
@@ -218,7 +249,6 @@ function posterThumbnail(film) {
 
 function renderFilmCard(film, index) {
   const { score, answered, absentNoMembers } = consensus(film);
-  const isSeen = state.seen.has(film.title);
   const voteDots = (state.data?.members || []).map((name) => {
     const vote = film.votes?.[name] ?? null;
     const present = state.selectedMembers.has(name);
@@ -240,14 +270,16 @@ function renderFilmCard(film, index) {
   const availability = availabilityBadges(film.availability);
   const bigScreen = film.bigScreen ? `<span class="meta-pill big-screen">🎬 Grand écran</span>` : "";
   const absenceBonus = absentNoMembers.length ? `<p class="absence-bonus">+${absentNoMembers.length * 5} pts · Absents (non) : ${absentNoMembers.map(escapeHtml).join(", ")}</p>` : "";
-  return `<article class="film-card ${index === 0 ? "top-pick" : ""}">
-    <div class="film-card-top"><span class="rank">${index === 0 ? "NOTRE FAVORI" : `CHOIX N° ${index + 1}`}</span><span class="score-pill">Score ${score}${answered < state.selectedMembers.size ? " · vote partiel" : ""}</span></div>
+  const searching = Boolean(searchQuery());
+  const topPick = index === 0 && !searching;
+  const rank = searching ? "RECHERCHE" : topPick ? "NOTRE FAVORI" : `CHOIX N° ${index + 1}`;
+  return `<article class="film-card ${topPick ? "top-pick" : ""}">
+    <div class="film-card-top"><span class="rank">${rank}</span><span class="score-pill">Score ${score}${answered < state.selectedMembers.size ? " · vote partiel" : ""}</span></div>
     <div class="film-main">${posterThumbnail(film)}
       <div class="film-text"><h3>${escapeHtml(film.title)}</h3><p class="genre-label">${escapeHtml(film.genre || "Genre à préciser")}</p>
         <div class="film-meta">${age}${runtime}${bigScreen}${availability}</div></div>
-    </div>${absenceBonus}
+    </div>${lastViewLabel(film)}${absenceBonus}
     <div class="card-bottom"><div class="votes" aria-label="Votes de la famille; survolez un rond pour voir la personne, sa présence et l’effet de son vote">${voteDots}</div>
-      <button type="button" class="seen-toggle ${isSeen ? "is-seen" : ""}" data-seen="${escapeHtml(film.title)}">${isSeen ? "✓ Déjà vu" : "Marquer vu"}</button>
     </div></article>`;
 }
 
@@ -262,15 +294,9 @@ function renderFilms() {
   grid.innerHTML = candidates.map(renderFilmCard).join("");
   el("empty-state").hidden = candidates.length > 0;
   el("result-count").textContent = `${candidates.length} film${candidates.length > 1 ? "s" : ""} correspondent`;
-  el("results-title").textContent = candidates.length ? "Les favoris de la famille" : "Un autre filtre ?";
+  el("results-title").textContent = searchQuery() ? "Résultats de la recherche" : candidates.length ? "Les favoris de la famille" : "Un autre filtre ?";
   el("catalogue-meta").textContent = `${state.films.length} films au catalogue`;
   grid.querySelectorAll(".film-poster").forEach((image) => image.addEventListener("error", () => image.remove()));
-  grid.querySelectorAll("[data-seen]").forEach((button) => button.addEventListener("click", () => {
-    const title = button.dataset.seen;
-    state.seen.has(title) ? state.seen.delete(title) : state.seen.add(title);
-    try { localStorage.setItem(FAMILY_KEY, JSON.stringify([...state.seen])); } catch { /* L'état reste valable pour cette session. */ }
-    renderFilms();
-  }));
 }
 
 function showError(error) {
@@ -291,7 +317,6 @@ function setLoading(loading) {
 }
 
 async function start() {
-  state.seen = readSeen();
   setLoading(true);
   try {
     state.data = await loadCatalogue();
